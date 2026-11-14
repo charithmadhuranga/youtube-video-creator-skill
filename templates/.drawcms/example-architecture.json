@@ -1,0 +1,27 @@
+{
+  "name": "Tutorial pipeline architecture",
+  "diagramType": "architecture",
+  "nodes": [
+    { "id": "script", "label": "Narration markdown - paragraphs", "type": "arch-external" },
+    { "id": "audio", "label": "Narration mp3 - durations", "type": "arch-external" },
+    { "id": "schedule", "label": "Scheduler - beat timeline", "type": "arch-backend" },
+    { "id": "renderer", "label": "Manim renderer - scene video", "type": "arch-backend" },
+    { "id": "muxer", "label": "Muxer - video + narration", "type": "arch-backend" },
+    { "id": "viewer", "label": "YouTube - finished video", "type": "arch-frontend" }
+  ],
+  "edges": [
+    { "source": "script", "target": "schedule", "label": "paragraphs" },
+    { "source": "audio", "target": "schedule", "label": "durations" },
+    { "source": "schedule", "target": "renderer", "label": "beat timeline" },
+    { "source": "renderer", "target": "muxer", "label": "video track" },
+    { "source": "audio", "target": "muxer", "label": "audio track" },
+    { "source": "muxer", "target": "viewer", "label": "finished video" }
+  ],
+  "beats": [
+    { "title": "Two inputs", "description": "Script says what, audio says how long", "nodeIds": ["script", "audio"], "edgeIds": ["script>schedule", "audio>schedule"] },
+    { "title": "Schedule the beats", "description": "Paragraph ranges become seconds", "nodeIds": ["schedule"], "edgeIds": ["schedule>renderer"] },
+    { "title": "Render the scenes", "description": "Manim draws every beat at 1080p30", "nodeIds": ["renderer"], "edgeIds": ["renderer>muxer"] },
+    { "title": "Mux narration", "description": "Each chapter gets its real audio", "nodeIds": ["muxer"], "edgeIds": ["audio>muxer"] },
+    { "title": "Publish", "description": "Chapters concatenated into one video", "nodeIds": ["viewer"], "edgeIds": ["muxer>viewer"] }
+  ]
+}

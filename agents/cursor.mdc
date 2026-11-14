@@ -1,0 +1,30 @@
+---
+description: Build narration-synchronised Manim tutorial videos from narration markdown + mp3 pairs (timing, beats, DrawCMS diagrams, mux/concat). Use when creating or rebuilding narration-driven video series.
+alwaysApply: false
+---
+
+# YouTube video creator (narration → Manim → DrawCMS)
+
+Full skill: `youtube-video-creator-skill/` in this repository (or
+`~/.agents/skills/youtube-video-creator-skill/`). Read its `SKILL.md` first;
+use `references/` for the step at hand.
+
+## When
+
+- "turn these narration mp3 + markdown files into videos"
+- "re-render/rebuild the series after narration fixes"
+- "add animated diagrams / retime beats / add a chapter"
+
+## Core rules
+
+1. Beat `paras: [start, end)` ranges tile each script exactly; validate with
+   `.venv/bin/python video/build.py schedule` after every change.
+2. Verify md↔mp3 first: `python templates/verify_narration.py narration/`
+   (faster-whisper, threshold 0.93); re-verify after any edit to either side.
+3. Card text ≤ narration; no progress bar; multi-line text centered per line
+   (`_text` in `video/beats.py`).
+4. Diagrams only from `.drawcms/*.built.json`; edit the spec, run
+   `build.py diagram`, require 0 warnings + all edges routed.
+5. Sequence: `schedule` → `diagram` → `render <ids> --force` → verify
+   (beats probe + one composite frame grid) → `mux --force` → `concat`.
+6. Any re-render requires `mux --force` or `final/` ships stale video.

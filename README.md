@@ -1,0 +1,87 @@
+# youtube-video-creator-skill
+
+A reusable coding-agent skill that builds **narration-synchronised Manim
+YouTube videos**: one chapter video per narration markdown + mp3 pair, plus
+one combined video — with animated DrawCMS diagrams, centered/typographic
+motion graphics, and verified audio↔visual sync.
+
+Built from the pipeline used for the MicroClassify tutorial series
+(14 chapters, 30:09) and packaged so any agent (OpenCode, Claude Code,
+Cursor, Gemini, or anything that reads `AGENTS.md`) can rebuild or extend
+videos the same way.
+
+```
+narration/*.md + *.mp3  ──►  verify (ASR)  ──►  beats spec (paragraph ranges)
+        │                                              │
+        └──────────── real audio durations ◄── timing.py ┘
+                             │
+                    Manim scenes (beats.py)
+                             │        ▲
+                    render 1080p30    │ DrawCMS receipts (.drawcms/)
+                             │
+                    mux narration ──► concat ──► final/01..N.mp4 + full.mp4
+```
+
+## What's inside
+
+| Path | What it is |
+|---|---|
+| `SKILL.md` | The skill entry point: fast path + invariants (agents read this first) |
+| `references/workflow.md` | End-to-end commands, project layout, iteration loops |
+| `references/narration-sync.md` | ASR verification, paragraph model, timing math |
+| `references/manim-beats.md` | Scene engine, beat vocabulary, adding beat types |
+| `references/text-animation.md` | Type scale, centering, entrance-animation rules |
+| `references/drawcms-diagrams.md` | Diagram spec authoring + video integration rules |
+| `references/verification.md` | Probes, frame grids, bounds checks, failure table |
+| `templates/video/` | The complete working pipeline (`beats`, `timing`, `segments`, `scenes`, `theme`, `build`) |
+| `templates/fixtures/` | 3-chapter fixture narration for a first smoke run |
+| `templates/.drawcms/` | Example architecture diagram spec |
+| `templates/smoke_test.py` | Proves the scaffold: receipts → schedule → all beats build |
+| `templates/verify_narration.py` | faster-whisper md↔mp3 word-for-word checker |
+| `agents/` | Per-agent adapters (OpenCode, Claude Code, Cursor, AGENTS.md, Gemini) |
+| `install.sh` | Symlinks the skill into agent skill directories |
+
+## Install
+
+```bash
+./install.sh                    # links into ~/.agents/skills and ~/.claude/skills
+./install.sh --copy             # copies instead of symlinking
+./install.sh --cursor           # also writes ~/.cursor/rules/youtube-video-creator.mdc
+```
+
+Per-agent details and manual steps: `agents/opencode.md`, `agents/claude.md`,
+`agents/cursor.mdc`, `agents/AGENTS.md`, `agents/other-agents.md`.
+
+## Quickstart (in a new project)
+
+```bash
+SKILL=~/.agents/skills/youtube-video-creator-skill
+mkdir -p my-series/{narration,.drawcms,video}
+cp -r "$SKILL/templates/video/."            my-series/video/
+cp -r "$SKILL/templates/fixtures/narration/." my-series/narration/
+cp -r "$SKILL/templates/.drawcms/."         my-series/.drawcms/
+cd my-series
+uv venv .venv && uv pip install --python .venv/bin/python manim
+
+python "$SKILL/templates/smoke_test.py"     # prove the scaffold
+python "$SKILL/templates/verify_narration.py" narration/   # once real mp3s land
+
+# then: author segments.py beats → schedule → render → verify → mux → concat
+PY() { .venv/bin/python; }
+.venv/bin/python video/build.py schedule
+.venv/bin/python video/build.py render intro --force
+.venv/bin/python video/build.py mux --force
+.venv/bin/python video/build.py concat
+```
+
+Full instructions: `SKILL.md` → `references/workflow.md`.
+
+## Requirements
+
+Python ≥ 3.10, Manim Community 0.22.x (in `.venv`), ffmpeg/ffprobe, and — for
+diagrams — Node + the `drawcms` CLI (`~/.agents/skills/drawcms`, override
+with `DRAWCMS_CLI`). `faster-whisper` for narration verification.
+
+## License
+
+MIT
