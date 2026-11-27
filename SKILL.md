@@ -1,13 +1,46 @@
 ---
 name: youtube-video-creator-skill
-description: Build narration-synchronised Manim YouTube tutorial videos from narration markdown + mp3 pairs. Use when the user wants to create, rebuild, or extend a video series from narration scripts - splitting scripts into visual beats, scheduling against real audio durations, rendering with Manim, drawing animated diagrams with DrawCMS, muxing narration, and concatenating chapters. Includes a drop-in template pipeline (timing, beats, scenes, build orchestrator) and verification probes.
+description: Build two kinds of YouTube videos - (1) narration-synchronised Manim tutorial series from narration markdown + mp3 pairs (beats, timing against real audio, DrawCMS diagrams, mux, concat), and (2) narration-free project screen demos of a web app, recorded with Playwright (animated cursor, click ripples, CDP screencast at 1080p30) and finished with professional Manim text animation - title card, numbered section bumpers, lower-third captions and spotlights timed to the recorded actions, music bed, YouTube chapters. Use when the user wants a tutorial video series, a product/project demo or screen recording of a web UI, or both.
 license: MIT
 metadata:
-  version: "1.0"
+  version: "2.0"
   author: community
 ---
 
-# YouTube video creator — narration → Manim → DrawCMS
+# YouTube video creator — tutorials and screen demos
+
+Two modes share one motion language (staggered text, nothing pops, centred
+type scale, brand palette):
+
+| Mode | Input | Output | Read |
+|---|---|---|---|
+| **Tutorial** (narrated) | narration `.md` + `.mp3` per chapter | Manim motion-graphics chapters + full video, synced to the voice | this file → `references/workflow.md` |
+| **Screen demo** (no narration) | a running web app + `demo.json` + `shots.mjs` | Playwright screen recording per section with animated captions, bumpers, title/outro, chapters | `references/screen-demo.md` |
+
+Pick **screen demo** when the user wants to *show the product working* (a
+demo, walkthrough, feature tour, README/landing video) or has no narration
+yet. Pick **tutorial** when narration audio exists or the video must
+*explain concepts*. A common sequence: record the demo first, write the
+narration scripts from the same section list, then build the tutorial once
+the audio is recorded (demo clips can serve as B-roll beats).
+
+## Screen demo — fast path
+
+1. Scaffold: copy `templates/demo/recorder` → `demo/recorder`,
+   `templates/demo/video` → `demo/video`, and write `demo/demo.json` +
+   `demo/shots.mjs` (start from `templates/demo/fixtures/`). Rebrand
+   `demo_theme.py` from the app's design tokens.
+2. Prove the toolchain: `python templates/demo_smoke_test.py --venv <venv>`.
+3. Author one section at a time: `demo_build.py record <id> --headed` →
+   `grid <id>` → `overlays <id>` → `compose <id>` → check frames.
+4. `demo_build.py concat [--music bed.mp3]` → `final/<slug>.mp4` +
+   `final/chapters.txt`.
+5. Invariants (captions ≤ 7 words, before the action, never covering it, no
+   secrets on screen, real state only) → `references/screen-demo.md`.
+
+---
+
+# Tutorial mode — narration → Manim → DrawCMS
 
 Turn a folder of narration scripts (one markdown + one mp3 per chapter) into a
 chapter-per-video series plus one combined video, perfectly synchronised to the
@@ -37,18 +70,20 @@ my-series/
   style changes.
 - Adding chapters, re-timing beats, or adding DrawCMS diagrams to a series.
 
-Do **not** use this for: live-action editing, screen recordings, or audio-less
-videos — this pipeline is specifically script+narration → motion graphics.
+Do **not** use the tutorial mode for screen recordings or audio-less videos:
+that is the screen-demo mode (`references/screen-demo.md`). Neither mode does
+live-action editing.
 
 ## Prerequisites
 
 | Tool | Needed for | Notes |
 |---|---|---|
-| Python ≥3.10 + venv/uv | everything | `uv venv .venv && uv pip install --python .venv/bin/python manim` |
+| Python ≥3.10 + venv/uv | everything | `uv venv .venv && uv pip install --python .venv/bin/python manim` (no Python headers on the system? see the failure table in `references/screen-demo.md`) |
 | Manim Community (0.22.x) | rendering | `manim` binary inside `.venv/bin/` |
 | ffmpeg + ffprobe | durations, mux, concat | on PATH |
 | Node + DrawCMS CLI | diagrams (optional) | `~/.agents/skills/drawcms/bin/drawcms.mjs`; override with `DRAWCMS_CLI` |
 | faster-whisper | narration verification (optional but recommended) | `uv pip install faster-whisper` |
+| Node + Playwright (Chromium) | screen demos | reuse the project's e2e install via `DEMO_NODE_MODULES`, or `npm i -D playwright && npx playwright install chromium` |
 
 ## Fast path
 
@@ -118,7 +153,10 @@ Detailed command reference and layout rationale → `references/workflow.md`.
 | `references/manim-beats.md` | Beat vocabulary, scene architecture, adding beat types |
 | `references/text-animation.md` | Type scale, centering, entrance-animation rules |
 | `references/drawcms-diagrams.md` | Spec authoring, integration, layout rules |
+| `references/screen-demo.md` | Screen-demo mode: recorder API, demo.json, captions, invariants, failure table |
 | `references/verification.md` | Probes, frame grids, bbox checks, failure table |
 | `templates/` | Drop-in pipeline code + fixture narration + smoke test |
+| `templates/demo/` | Screen-demo recorder (`recorder/record.mjs`), Manim overlays + build (`video/`), fixture app/spec/shots |
+| `templates/demo_smoke_test.py` | Proves the demo toolchain: record → overlays → compose → concat → grid |
 | `agents/` | Adapters for OpenCode, Claude Code, Cursor, AGENTS.md |
 | `install.sh` | Symlink this skill into `~/.agents/skills` and `~/.claude/skills` |

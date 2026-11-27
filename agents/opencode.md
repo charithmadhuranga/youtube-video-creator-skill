@@ -36,3 +36,12 @@ the available-skills list as `youtube-video-creator-skill`.
 - Probes and frame-grid snippets in `references/verification.md` are
   copy-paste ready; composite grids into ONE image and read it once (parallel
   image reads can go stale).
+
+## Screen demos (no narration)
+
+For a narration-free product demo of a web app (Playwright recording,
+animated cursor, Manim title/section cards, lower-third captions and
+spotlights, music bed, YouTube chapters) follow `references/screen-demo.md`:
+scaffold `templates/demo/` into `demo/`, write `demo.json` + `shots.mjs`, then
+`demo/video/demo_build.py record → overlays → compose → concat`. Prove the
+toolchain first with `templates/demo_smoke_test.py --venv <venv>`.

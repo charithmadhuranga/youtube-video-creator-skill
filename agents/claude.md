@@ -43,3 +43,12 @@ listed with its description.
 - `agents/AGENTS.md` in this skill is the same core instruction set — paste
   it into a repo's `CLAUDE.md` if you want the rules always-on without the
   full skill.
+
+## Screen demos (no narration)
+
+For a narration-free product demo of a web app (Playwright recording,
+animated cursor, Manim title/section cards, lower-third captions and
+spotlights, music bed, YouTube chapters) follow `references/screen-demo.md`:
+scaffold `templates/demo/` into `demo/`, write `demo.json` + `shots.mjs`, then
+`demo/video/demo_build.py record → overlays → compose → concat`. Prove the
+toolchain first with `templates/demo_smoke_test.py --venv <venv>`.

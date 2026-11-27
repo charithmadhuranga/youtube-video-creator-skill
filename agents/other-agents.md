@@ -61,3 +61,12 @@ cp agents/AGENTS.md my-series/.clinerules/youtube-video-creator.md
 The skill is plain files: point the agent at the folder and say
 "follow `SKILL.md` in this folder". Nothing in the pipeline depends on a
 specific harness — `templates/` is runnable with any Python ≥ 3.10.
+
+## Screen demos (no narration)
+
+For a narration-free product demo of a web app (Playwright recording,
+animated cursor, Manim title/section cards, lower-third captions and
+spotlights, music bed, YouTube chapters) follow `references/screen-demo.md`:
+scaffold `templates/demo/` into `demo/`, write `demo.json` + `shots.mjs`, then
+`demo/video/demo_build.py record → overlays → compose → concat`. Prove the
+toolchain first with `templates/demo_smoke_test.py --venv <venv>`.

@@ -1,5 +1,5 @@
 ---
-description: Build narration-synchronised Manim tutorial videos from narration markdown + mp3 pairs (timing, beats, DrawCMS diagrams, mux/concat). Use when creating or rebuilding narration-driven video series.
+description: Build narration-synchronised Manim tutorial videos from narration markdown + mp3 pairs (timing, beats, DrawCMS diagrams, mux/concat), or narration-free screen demos of a web app (Playwright recording + Manim captions, bumpers, title/outro). Use when creating tutorial series or product demo videos.
 alwaysApply: false
 ---
 
@@ -28,3 +28,12 @@ use `references/` for the step at hand.
 5. Sequence: `schedule` → `diagram` → `render <ids> --force` → verify
    (beats probe + one composite frame grid) → `mux --force` → `concat`.
 6. Any re-render requires `mux --force` or `final/` ships stale video.
+
+## Screen demos (no narration)
+
+For a narration-free product demo of a web app (Playwright recording,
+animated cursor, Manim title/section cards, lower-third captions and
+spotlights, music bed, YouTube chapters) follow `references/screen-demo.md`:
+scaffold `templates/demo/` into `demo/`, write `demo.json` + `shots.mjs`, then
+`demo/video/demo_build.py record → overlays → compose → concat`. Prove the
+toolchain first with `templates/demo_smoke_test.py --venv <venv>`.

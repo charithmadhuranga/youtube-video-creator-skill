@@ -1,0 +1,16 @@
+{
+  "product": "Acme Lights",
+  "slug": "acme-lights-demo",
+  "tagline": "A fixture app for the screen-demo smoke test",
+  "recording": {
+    "baseURL": "http://127.0.0.1:8765/",
+    "width": 1920, "height": 1080, "deviceScaleFactor": 1.25,
+    "colorScheme": "dark", "pace": 1.0
+  },
+  "intro": {"eyebrow": "Project demo", "title": "Acme Lights", "subtitle": "Every screen, end to end, in two minutes", "duration": 4.5},
+  "sections": [
+    {"id": "overview", "title": "Overview", "subtitle": "Switch and dim every light", "start": "/"},
+    {"id": "settings", "title": "Settings", "subtitle": "Name the controller", "start": "/"}
+  ],
+  "outro": {"title": "Acme Lights", "subtitle": "Open source, runs locally", "lines": ["github.com/acme/lights"], "duration": 4.5}
+}

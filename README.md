@@ -1,9 +1,16 @@
 # youtube-video-creator-skill
 
-A reusable coding-agent skill that builds **narration-synchronised Manim
-YouTube videos**: one chapter video per narration markdown + mp3 pair, plus
-one combined video — with animated DrawCMS diagrams, centered/typographic
-motion graphics, and verified audio↔visual sync.
+A reusable coding-agent skill that builds two kinds of YouTube videos:
+
+1. **Tutorials**: narration-synchronised Manim videos, one chapter per
+   narration markdown + mp3 pair plus one combined video, with animated DrawCMS
+   diagrams, centred typographic motion graphics and verified audio↔visual sync.
+2. **Screen demos**: narration-free walkthroughs of a real web app. Playwright
+   drives the UI (animated cursor, click ripples, human-speed typing) while a
+   CDP screencast records crisp 1080p30. Manim adds professional text
+   animation: a title card, numbered section bumpers, lower-third captions and
+   spotlights timed to the recorded actions, an outro, an optional music bed
+   and YouTube chapter timestamps.
 
 Built from the pipeline used for the MicroClassify tutorial series
 (14 chapters, 30:09) and packaged so any agent (OpenCode, Claude Code,
@@ -32,12 +39,15 @@ narration/*.md + *.mp3  ──►  verify (ASR)  ──►  beats spec (paragrap
 | `references/manim-beats.md` | Scene engine, beat vocabulary, adding beat types |
 | `references/text-animation.md` | Type scale, centering, entrance-animation rules |
 | `references/drawcms-diagrams.md` | Diagram spec authoring + video integration rules |
+| `references/screen-demo.md` | Screen-demo mode: recorder API, spec, caption rules, failure table |
 | `references/verification.md` | Probes, frame grids, bounds checks, failure table |
 | `templates/video/` | The complete working pipeline (`beats`, `timing`, `segments`, `scenes`, `theme`, `build`) |
 | `templates/fixtures/` | 3-chapter fixture narration for a first smoke run |
 | `templates/.drawcms/` | Example architecture diagram spec |
 | `templates/smoke_test.py` | Proves the scaffold: receipts → schedule → all beats build |
 | `templates/verify_narration.py` | faster-whisper md↔mp3 word-for-word checker |
+| `templates/demo/` | Screen-demo recorder, Manim overlays, build orchestrator, fixture app |
+| `templates/demo_smoke_test.py` | End-to-end demo smoke test (record → overlays → compose → concat) |
 | `agents/` | Per-agent adapters (OpenCode, Claude Code, Cursor, AGENTS.md, Gemini) |
 | `install.sh` | Symlinks the skill into agent skill directories |
 
@@ -76,11 +86,30 @@ PY() { .venv/bin/python; }
 
 Full instructions: `SKILL.md` → `references/workflow.md`.
 
+## Quickstart: screen demo
+
+```bash
+SKILL=~/.agents/skills/youtube-video-creator-skill
+mkdir -p my-demo/demo && cd my-demo
+cp -r "$SKILL/templates/demo/recorder" "$SKILL/templates/demo/video" demo/
+cp "$SKILL/templates/demo/fixtures/"{demo.json,shots.mjs} demo/   # then edit for your app
+uv venv .venv && uv pip install --python .venv/bin/python manim
+npm i -D playwright && npx playwright install chromium   # or DEMO_NODE_MODULES=<repo>/node_modules
+
+.venv/bin/python demo/video/demo_build.py record        # Playwright → demo/recordings/
+.venv/bin/python demo/video/demo_build.py overlays      # Manim cards + caption tracks
+.venv/bin/python demo/video/demo_build.py compose
+.venv/bin/python demo/video/demo_build.py concat        # → demo/final/<slug>.mp4 + chapters.txt
+```
+
+Details: `references/screen-demo.md`.
+
 ## Requirements
 
 Python ≥ 3.10, Manim Community 0.22.x (in `.venv`), ffmpeg/ffprobe, and — for
 diagrams — Node + the `drawcms` CLI (`~/.agents/skills/drawcms`, override
-with `DRAWCMS_CLI`). `faster-whisper` for narration verification.
+with `DRAWCMS_CLI`). `faster-whisper` for narration verification. Screen
+demos also need Node and Playwright with Chromium.
 
 ## License
 
