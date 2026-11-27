@@ -68,6 +68,11 @@ def wrap(s: str, size: float, max_w: float, bold: bool = False) -> list[str]:
             cur = f"{cur} {w}".strip()
     if cur:
         lines.append(cur)
+    # No orphans: a lone last word pulls one word down from the line above.
+    if len(lines) > 1 and " " not in lines[-1]:
+        prev = lines[-2].rsplit(" ", 1)
+        if len(prev) == 2:
+            lines[-2], lines[-1] = prev[0], f"{prev[1]} {lines[-1]}"
     return lines
 
 
@@ -235,8 +240,8 @@ class _Caption:
     def __init__(self, c: dict, end: float):
         self.t0, self.t1 = c["t"], end
         pos = c.get("pos", "bottom")
-        head = words_block(c["text"], 34, T.TEXT, bold=True, max_w=9.0, align="left")
-        sub = (words_block(c["sub"], 24, T.TEXT_DIM, max_w=9.0, align="left")
+        head = words_block(c["text"], 34, T.TEXT, bold=True, max_w=11.0, align="left")
+        sub = (words_block(c["sub"], 24, T.TEXT_DIM, max_w=11.0, align="left")
                if c.get("sub") else VGroup())
         body = VGroup(head, sub).arrange(DOWN, buff=0.16, aligned_edge=LEFT)
         pad_x, pad_y = 0.42, 0.26
