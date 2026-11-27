@@ -199,7 +199,7 @@ function makeDemo(page, rec, cfg) {
     time: () => rec.now(),
 
     async goto(url, { wait = 900 } = {}) {
-      await page.goto(new URL(url, cfg.baseURL).href, { waitUntil: "networkidle" }).catch(
+      await page.goto(new URL(expand(url), cfg.baseURL).href, { waitUntil: "networkidle" }).catch(
         () => page.waitForLoadState("load"),
       );
       await page.evaluate(() => window.__demo && window.__demo.show());
@@ -318,6 +318,43 @@ function makeDemo(page, rec, cfg) {
       });
     },
 
+    /**
+     * Blur sensitive UI (MAC addresses, SSIDs, serials, e-mails) for the rest
+     * of the page's life: by CSS selector and/or any element whose text or
+     * input value matches a regex. Re-applied automatically as the SPA
+     * re-renders. Redaction is presentation only; it never changes state.
+     */
+    async redact({ selector = null, text = null, flags = "i", blur = 7 } = {}) {
+      await page.evaluate(([sel, src, fl, px]) => {
+        let css = document.getElementById("__demo_redact");
+        if (!css) {
+          css = document.createElement("style");
+          css.id = "__demo_redact";
+          document.head.appendChild(css);
+        }
+        if (sel) css.textContent += `${sel}{filter:blur(${px}px)!important;}`;
+        if (!src) return;
+        const re = new RegExp(src, fl);
+        const apply = () => {
+          const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+          for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+            if (re.test(n.nodeValue || "") && n.parentElement && n.parentElement.id !== "__demo_cursor") {
+              n.parentElement.style.filter = `blur(${px}px)`;
+            }
+          }
+          for (const el of document.querySelectorAll("input, textarea")) {
+            if (re.test(el.value || "")) el.style.filter = `blur(${px}px)`;
+          }
+        };
+        apply();
+        (window.__demoRedactors ||= []).push(apply);
+        if (!window.__demoRedactObs) {
+          window.__demoRedactObs = new MutationObserver(() => window.__demoRedactors.forEach((f) => f()));
+          window.__demoRedactObs.observe(document.body, { subtree: true, childList: true, characterData: true });
+        }
+      }, [selector, text, flags, blur]);
+    },
+
     mark(name) {
       rec.marks.push({ t: +rec.now().toFixed(3), name });
     },
@@ -326,6 +363,13 @@ function makeDemo(page, rec, cfg) {
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Expand ${VAR} from the environment (device IPs change between sessions). */
+const expand = (s) =>
+  s.replace(/\$\{(\w+)\}/g, (_, k) => {
+    if (process.env[k] === undefined) throw new Error(`env var ${k} is not set`);
+    return process.env[k];
+  });
 
 // ------------------------------------------------------------- encoding
 function encode(frames, duration, out, size, fps = 30) {
@@ -366,7 +410,7 @@ async function main() {
   const cfg = {
     ...rec,
     deviceScaleFactor: dsf,
-    baseURL: process.env.DEMO_BASE_URL ?? rec.baseURL,
+    baseURL: expand(process.env.DEMO_BASE_URL ?? rec.baseURL),
     env: process.env,
   };
   const outDir = path.join(demoDir, "recordings");
@@ -404,7 +448,7 @@ async function main() {
     const cdp = await context.newCDPSession(page);
     if (section.start) {
       // Land on the section's start page before recording begins.
-      await page.goto(new URL(section.start, cfg.baseURL).href, { waitUntil: "networkidle" })
+      await page.goto(new URL(expand(section.start), cfg.baseURL).href, { waitUntil: "networkidle" })
         .catch(() => page.waitForLoadState("load"));
       await sleep(600);
     } else {
@@ -412,9 +456,13 @@ async function main() {
     }
     const frameDir = fs.mkdtempSync(path.join(os.tmpdir(), `demo-${section.id}-`));
     const recorder = new Recorder(page, cdp, frameDir);
+    const demo = makeDemo(page, recorder, cfg);
+    // Redactions listed in demo.json apply BEFORE the first frame; a
+    // redact() call inside the shot would leave the opening frames clear.
+    for (const r of section.redact ?? []) await demo.redact(r);
+    if (section.redact?.length) await sleep(150);
     console.log(`● recording ${section.id} — ${section.title}`);
     await recorder.start(out);
-    const demo = makeDemo(page, recorder, cfg);
     let error = null;
     try {
       await sleep(400);
@@ -426,7 +474,9 @@ async function main() {
     const duration = await recorder.stop();
     await page.close();
     if (error) {
-      console.error(`✗ ${section.id}: ${error.message}`);
+      // Playwright's call log (2nd+ lines) names the locator that failed.
+      const lines = String(error.message).split("\n").filter((l) => l.trim());
+      console.error(`✗ ${section.id}: ${lines.slice(0, 4).join("\n    ")}`);
       fs.rmSync(frameDir, { recursive: true, force: true });
       failed++;
       continue;

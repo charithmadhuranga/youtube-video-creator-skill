@@ -85,6 +85,12 @@ the day).
   for dense desktop UIs, 1.0 only for UIs designed for large screens.
 - `start` is loaded *before* recording starts, so clips never open on a
   blank page or a loading spinner.
+- `baseURL`, `start` and `goto()` URLs expand `${VAR}` from the environment
+  (device IPs, a second host); an unset variable fails the section loudly.
+- `redact` (per section): `[{"selector": "#ssid"}, {"text": "<regex>"}]` is
+  applied after `start` loads and **before the first frame**. Use it for
+  anything sensitive that is visible when the section opens; a `redact()`
+  call inside the shot leaves the opening frames unblurred.
 - `pace` multiplies every hold/move duration; 1.15–1.3 for complex screens.
 
 ## shots.mjs: the recorder API
@@ -116,6 +122,7 @@ export async function lights(demo) {
 | `wait(s)` | hold (scaled by `pace`) |
 | `caption(text, {sub, dur, pos})` | lower-third timed to *now* (non-blocking) |
 | `spotlight(target, {label, dur, pad})` | animated outline (+ label chip) around an element, timed to *now* |
+| `redact({selector, text})` | blur matching elements (CSS selector, or text/input value regex) for the rest of the page's life |
 | `mark(name)` | free marker in the JSON (for your own checks) |
 | `page`, `config`, `time()` | raw Playwright page, demo.json recording config + `env`, seconds since start |
 
@@ -145,7 +152,9 @@ selectors (roles, labels, test ids); never coordinates on real UIs.
    must actually respond (say so in the description if parts are simulated).
 8. **No secrets on screen.** Type passwords with `secret: true` into password
    fields only; never show tokens, API keys, Wi-Fi passwords, serial numbers
-   or personal data. Blur/omit pages that display them, or seed demo values.
+   or personal data. Call `redact()` right after landing on a page that
+   shows them (MAC addresses, SSIDs, serial numbers, e-mails), or seed demo
+   values. Redaction must hide, never alter, what the product shows.
 9. **Cursor discipline.** Every click is preceded by a visible cursor move;
    no teleports. Holds after clicks (≥ 0.5 s) let the UI settle.
 10. **Same motion language as tutorials.** Staggered word entrances, panels
@@ -163,6 +172,36 @@ selectors (roles, labels, test ids); never coordinates on real UIs.
    its action and stay clear of it? Pull full-res frames at caption times:
    `ffmpeg -ss <t> -i demo/parts/NN-<id>.mp4 -frames:v 1 frame.png`.
 4. When all sections pass, `concat` and watch the whole video once at 1×.
+
+## Demos on real devices and third-party UIs
+
+Learned from recording an ESP32 firmware's web UI on two boards plus Home
+Assistant:
+
+- **Seed + reset script per demo.** Keep a `seed.py` that puts every device
+  into the demo state *and removes what the shots create* (the light added on
+  camera, the scene saved on camera). Run it before every full take; takes
+  then become repeatable and a failed section can be re-recorded alone.
+- **One-shot flows get their own take.** Things that only happen once (first
+  sign-in, forced password change, onboarding) are recorded first with
+  `setup()` skipped (e.g. an env flag), on a factory-fresh device.
+- **Log in during `setup()`, not on camera**, for every origin the demo
+  visits (device APIs via `page.request`, third-party UIs such as Home
+  Assistant through their own login form). Sessions persist in the context.
+- **Embedded servers are slow; wait on selectors, not time.** Lazy chunks
+  served by a microcontroller can take seconds. Wait for the element the next
+  action needs (`waitFor()` on a toolbar, a canvas node, a heading).
+- **Prefer accessible names.** Survey each screen with
+  `locator("main").ariaSnapshot()` and pick roles/names from it. Segmented
+  controls are often `role="radio"`, not buttons; use `exact: true` for short
+  names such as "Light"/"Dark"; tabs are `role="tab"`.
+- **Third-party apps: pick the most deterministic page.** A device or entity
+  page with explicit switches beats a dashboard whose layout depends on the
+  viewport.
+- **Clean stale integration state first** (e.g. retained MQTT discovery
+  messages left by test runs), or it shows up in the demo.
+- **Redact at section start**, via `"redact"` in demo.json, for anything
+  visible in the first frame (network names, MAC addresses).
 
 ## Music
 
