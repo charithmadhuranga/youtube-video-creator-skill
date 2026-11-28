@@ -69,7 +69,7 @@ def wrap(s: str, size: float, max_w: float, bold: bool = False) -> list[str]:
     if cur:
         lines.append(cur)
     # No orphans: a lone last word pulls one word down from the line above.
-    if len(lines) > 1 and " " not in lines[-1]:
+    if len(lines) > 1 and " " not in lines[-1] and lines[-2].count(" ") >= 2:
         prev = lines[-2].rsplit(" ", 1)
         if len(prev) == 2:
             lines[-2], lines[-1] = prev[0], f"{prev[1]} {lines[-1]}"
@@ -91,8 +91,9 @@ def words_block(s: str, size: float, color: str, *, bold: bool = False,
         # (spaces have none) are then regrouped into words. Building words as
         # separate Texts and aligning their boxes puts "glance" lower than
         # "at" because of descenders.
-        line = Text(ln, font=T.FONT, font_size=size, color=color, weight=weight)
-        glyphs, k, ws = list(line.submobjects), 0, []
+        line = Text(ln, font=T.FONT, font_size=size, color=color, weight=weight,
+                    disable_ligatures=True)  # "ff"/"fi" ligatures break glyph→word split
+        glyphs, k, ws = [g for g in line.submobjects if g.width > 1e-4], 0, []  # spaces are empty glyphs when ligatures are off
         for w in ln.split():
             n = len(w)
             ws.append(VGroup(*glyphs[k:k + n]))

@@ -1,23 +1,24 @@
 ---
 name: youtube-video-creator-skill
-description: Build two kinds of YouTube videos - (1) narration-synchronised Manim tutorial series from narration markdown + mp3 pairs (beats, timing against real audio, DrawCMS diagrams, mux, concat), and (2) narration-free project screen demos of a web app, recorded with Playwright (animated cursor, click ripples, CDP screencast at 1080p30) and finished with professional Manim text animation - title card, numbered section bumpers, lower-third captions and spotlights timed to the recorded actions, music bed, YouTube chapters. Use when the user wants a tutorial video series, a product/project demo or screen recording of a web UI, or both.
+description: Build three kinds of videos - (1) narration-synchronised Manim YouTube tutorial series from narration markdown + mp3 pairs (beats, timing against real audio, DrawCMS diagrams, mux, concat), (2) narration-free project screen demos of a web app, recorded with Playwright (animated cursor, click ripples, CDP screencast at 1080p30) and finished with professional Manim text animation - title card, numbered section bumpers, lower-third captions and spotlights timed to the recorded actions, music bed, YouTube chapters, and (3) vertical 1080x1920 shorts for TikTok, YouTube Shorts and Reels cut from the demo recordings, with a hook, kinetic pop-in text with accent emphasis blocks, focus crops with push-in, and an end-card call to action. Use when the user wants a tutorial video series, a product/project demo or screen recording of a web UI, a short/TikTok/Reel, or any combination.
 license: MIT
 metadata:
-  version: "2.0"
+  version: "2.1"
   author: community
 ---
 
 # YouTube video creator — tutorials and screen demos
 
-Two modes share one motion language (staggered text, nothing pops, centred
-type scale, brand palette):
+Three modes share one palette and theme file:
 
 | Mode | Input | Output | Read |
 |---|---|---|---|
 | **Tutorial** (narrated) | narration `.md` + `.mp3` per chapter | Manim motion-graphics chapters + full video, synced to the voice | this file → `references/workflow.md` |
 | **Screen demo** (no narration) | a running web app + `demo.json` + `shots.mjs` | Playwright screen recording per section with animated captions, bumpers, title/outro, chapters | `references/screen-demo.md` |
+| **Short** (vertical, no narration) | the demo's recordings + `short.json` | 1080×1920, ≤ 59 s: hook, kinetic pop-in text, focus crops, end-card CTA, cover image | `references/shorts.md` |
 
-Pick **screen demo** when the user wants to *show the product working* (a
+Pick **short** for TikTok / YouTube Shorts / Reels: it is always cut from a
+recorded screen demo, so record the demo first. Pick **screen demo** when the user wants to *show the product working* (a
 demo, walkthrough, feature tour, README/landing video) or has no narration
 yet. Pick **tutorial** when narration audio exists or the video must
 *explain concepts*. A common sequence: record the demo first, write the
@@ -37,6 +38,17 @@ the audio is recorded (demo clips can serve as B-roll beats).
    `final/chapters.txt`.
 5. Invariants (captions ≤ 7 words, before the action, never covering it, no
    secrets on screen, real state only) → `references/screen-demo.md`.
+
+## Short — fast path
+
+1. Record the screen demo (above). Copy `templates/demo/video/short_build.py`
+   and `shorts.py` into `demo/video/` (they come with the demo template).
+2. List the recorded markers (`demo/recordings/*.json`: caption times,
+   spotlight boxes) and pick 7–10 beats with a visible change; write
+   `demo/short.json` (start from `templates/demo/fixtures/short.json`).
+3. `short_build.py plan` (≤ 59 s) → `all` → check one frame per beat.
+4. Rules (hook first, ≤ 6-word headlines, one emphasis run, text only in the
+   safe band, real footage, licensed music) → `references/shorts.md`.
 
 ---
 
@@ -154,9 +166,10 @@ Detailed command reference and layout rationale → `references/workflow.md`.
 | `references/text-animation.md` | Type scale, centering, entrance-animation rules |
 | `references/drawcms-diagrams.md` | Spec authoring, integration, layout rules |
 | `references/screen-demo.md` | Screen-demo mode: recorder API, demo.json, captions, invariants, failure table |
+| `references/shorts.md` | Shorts mode: layout safe zones, short.json, kinetic text, rules, failure table |
 | `references/verification.md` | Probes, frame grids, bbox checks, failure table |
 | `templates/` | Drop-in pipeline code + fixture narration + smoke test |
-| `templates/demo/` | Screen-demo recorder (`recorder/record.mjs`), Manim overlays + build (`video/`), fixture app/spec/shots |
-| `templates/demo_smoke_test.py` | Proves the demo toolchain: record → overlays → compose → concat → grid |
+| `templates/demo/` | Screen-demo recorder (`recorder/record.mjs`), Manim overlays + build (`video/`), shorts (`video/shorts.py`, `video/short_build.py`), fixture app/spec/shots/short |
+| `templates/demo_smoke_test.py` | Proves the demo + shorts toolchain: record → overlays → compose → concat → grid → short |
 | `agents/` | Adapters for OpenCode, Claude Code, Cursor, AGENTS.md |
 | `install.sh` | Symlink this skill into `~/.agents/skills` and `~/.claude/skills` |

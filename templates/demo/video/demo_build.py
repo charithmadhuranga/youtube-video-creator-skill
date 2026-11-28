@@ -101,7 +101,9 @@ def cmd_record(a) -> None:
 
 def manim(scene: str, out_name: str, env: dict, transparent: bool = False) -> Path:
     ext = "mov" if transparent else "mp4"
-    flags = ["--fps", str(T.FPS), "--resolution", f"{T.WIDTH},{T.HEIGHT}",
+    # --disable_caching: Manim keys its cache on the scene's starting state; the
+    # caption track changes only through time-driven updaters, which it can't see.
+    flags = ["--disable_caching", "--fps", str(T.FPS), "--resolution", f"{T.WIDTH},{T.HEIGHT}",
              "--media_dir", MEDIA, "-v", "WARNING", "-o", out_name]
     if transparent:
         flags += ["-t", "--format", "mov"]

@@ -1,0 +1,13 @@
+{
+  "slug": "acme-lights-short",
+  "beats": [
+    {"section": "overview", "caption": 0, "lead": 0.2, "len": 3.2, "focus": "spotlight",
+     "text": "Every light. *One screen.*", "sub": "Live from the device"},
+    {"section": "overview", "caption": 1, "lead": 0.3, "len": 3.4, "focus": [400, 150, 900, 900],
+     "text": "Tap. *It glows.*"},
+    {"section": "settings", "caption": 0, "lead": 0.6, "len": 3.6,
+     "text": "Rename it in *seconds*"}
+  ],
+  "end": {"dur": 3.0, "title": "Acme Lights", "text": "Open source lighting",
+          "sub": "Link in bio", "link": "github.com/acme/lights"}
+}

@@ -64,3 +64,10 @@ spotlights, music bed, YouTube chapters) follow `references/screen-demo.md`:
 scaffold `templates/demo/` into `demo/`, write `demo.json` + `shots.mjs`, then
 `demo/video/demo_build.py record → overlays → compose → concat`. Prove the
 toolchain first with `templates/demo_smoke_test.py --venv <venv>`.
+
+## Shorts (TikTok / YouTube Shorts / Reels)
+
+Vertical 1080x1920 shorts are cut from a recorded screen demo: write
+`demo/short.json` (beats from `demo/recordings/*.json` marker times, focus
+crops, `*emphasis*` headlines), then `demo/video/short_build.py all`.
+Rules and layout safe zones: `references/shorts.md`.

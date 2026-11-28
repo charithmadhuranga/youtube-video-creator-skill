@@ -1,6 +1,6 @@
 # youtube-video-creator-skill
 
-A reusable coding-agent skill that builds two kinds of YouTube videos:
+A reusable coding-agent skill that builds three kinds of videos:
 
 1. **Tutorials**: narration-synchronised Manim videos, one chapter per
    narration markdown + mp3 pair plus one combined video, with animated DrawCMS
@@ -11,6 +11,11 @@ A reusable coding-agent skill that builds two kinds of YouTube videos:
    animation: a title card, numbered section bumpers, lower-third captions and
    spotlights timed to the recorded actions, an outro, an optional music bed
    and YouTube chapter timestamps.
+3. **Shorts**: vertical 1080×1920 clips (≤ 59 s) for TikTok, YouTube Shorts and
+   Reels, cut from the demo recordings: a hook in the first second, kinetic
+   pop-in headlines with accent emphasis blocks, focus crops with a slow
+   push-in over blurred footage, text kept inside the platform safe zone, and
+   an end-card call to action plus a cover image.
 
 Built from the pipeline used for the MicroClassify tutorial series
 (14 chapters, 30:09) and packaged so any agent (OpenCode, Claude Code,
@@ -40,6 +45,7 @@ narration/*.md + *.mp3  ──►  verify (ASR)  ──►  beats spec (paragrap
 | `references/text-animation.md` | Type scale, centering, entrance-animation rules |
 | `references/drawcms-diagrams.md` | Diagram spec authoring + video integration rules |
 | `references/screen-demo.md` | Screen-demo mode: recorder API, spec, caption rules, failure table |
+| `references/shorts.md` | Shorts mode: safe zones, short.json, kinetic text rules, failure table |
 | `references/verification.md` | Probes, frame grids, bounds checks, failure table |
 | `templates/video/` | The complete working pipeline (`beats`, `timing`, `segments`, `scenes`, `theme`, `build`) |
 | `templates/fixtures/` | 3-chapter fixture narration for a first smoke run |
@@ -103,6 +109,18 @@ npm i -D playwright && npx playwright install chromium   # or DEMO_NODE_MODULES=
 ```
 
 Details: `references/screen-demo.md`.
+
+## Quickstart: short (TikTok / YouTube Shorts / Reels)
+
+After recording a screen demo:
+
+```bash
+cp "$SKILL/templates/demo/fixtures/short.json" demo/       # pick beats from demo/recordings/*.json
+.venv/bin/python demo/video/short_build.py plan            # timeline, must be ≤ 59 s
+.venv/bin/python demo/video/short_build.py all [--music bed.mp3]   # → demo/final/<slug>.mp4 + cover
+```
+
+Details: `references/shorts.md`.
 
 ## Requirements
 

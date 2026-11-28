@@ -40,7 +40,7 @@ def main() -> None:
     demo = tmp / "demo"
     shutil.copytree(TPL / "recorder", demo / "recorder")
     shutil.copytree(TPL / "video", demo / "video")
-    for f in ("demo.json", "shots.mjs"):
+    for f in ("demo.json", "shots.mjs", "short.json"):
         shutil.copy(TPL / "fixtures" / f, demo / f)
     (tmp / ".venv").symlink_to(Path(a.venv).resolve())
 
@@ -54,9 +54,12 @@ def main() -> None:
     build = str(demo / "video" / "demo_build.py")
     ok = True
     try:
-        for step in (["record"], ["overlays"], ["compose"], ["concat"], ["grid", "final"]):
-            print(f"\n=== {' '.join(step)}")
-            r = subprocess.run([py, build, *step], cwd=tmp)
+        short = str(demo / "video" / "short_build.py")
+        steps = [(build, ["record"]), (build, ["overlays"]), (build, ["compose"]),
+                 (build, ["concat"]), (build, ["grid", "final"]), (short, ["all"])]
+        for script, step in steps:
+            print(f"\n=== {Path(script).stem} {' '.join(step)}")
+            r = subprocess.run([py, script, *step], cwd=tmp)
             if r.returncode:
                 print(f"FAIL: {step[0]}")
                 ok = False
@@ -67,8 +70,14 @@ def main() -> None:
             dur = float(subprocess.run(
                 ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of",
                  "csv=p=0", str(final)], capture_output=True, text=True).stdout or 0)
+            short_mp4 = demo / "final" / "acme-lights-short.mp4"
+            sw = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0",
+                                 "-show_entries", "stream=width,height", "-of", "csv=p=0",
+                                 str(short_mp4)], capture_output=True, text=True).stdout.strip()
             checks = {
                 "final video": final.exists() and dur > 10,
+                "short is 1080x1920": sw == "1080,1920",
+                "short cover": (demo / "final" / "acme-lights-short-cover.jpg").exists(),
                 "chapters": (demo / "final" / "chapters.txt").exists(),
                 "grid": (demo / "review" / "grid_final.jpg").exists(),
                 "captions recorded": all(
