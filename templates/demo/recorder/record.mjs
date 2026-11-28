@@ -3,6 +3,7 @@
 // section as a crisp 1080p30 H.264 clip plus a JSON marker file.
 //
 //   node record.mjs <demo-dir> [--only id1,id2] [--headed]
+//                   [--spec demo.json] [--shots shots.mjs] [--out recordings]
 //
 // <demo-dir> holds demo.json (sections, viewport, baseURL) and shots.mjs
 // (one async function per section id). For each section this writes
@@ -55,6 +56,7 @@ function loadPlaywright(demoDir) {
 const CURSOR_SCRIPT = String.raw`
 (() => {
   if (window.__demo) return;
+  const TOUCH = !!window.__demoTouch;
   const state = { x: innerWidth * 0.5, y: innerHeight * 0.6 };
   try {
     const saved = JSON.parse(sessionStorage.getItem("__demo_cursor") || "null");
@@ -76,17 +78,25 @@ const CURSOR_SCRIPT = String.raw`
       'border:3px solid rgba(255,255,255,.95);background:rgba(255,255,255,.18);' +
       'box-shadow:0 0 0 2px rgba(0,0,0,.25);animation:rip .55s ease-out forwards}' +
       '@keyframes rip{from{transform:scale(.3);opacity:1}to{transform:scale(1.25);opacity:0}}' +
+      // Touch mode: a finger dot that only shows while pressed (phones have no hover).
+      '.c.t{width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.55);' +
+      'border:2px solid rgba(255,255,255,.95);box-shadow:0 0 0 2px rgba(0,0,0,.25);' +
+      'opacity:0;transition:opacity .12s ease,scale .12s ease;scale:1}' +
+      '.c.t.down{opacity:.9;scale:.9}' +
       '</style>' +
+      (TOUCH ? '<div class="c t"></div>' :
       '<svg class="c" viewBox="0 0 26 26"><path d="M3 2 L3 21 L8.2 16.4 L11.6 24 L15 22.5 ' +
       'L11.7 15 L18.5 15 Z" fill="#fff" stroke="#111" stroke-width="1.6" ' +
-      'stroke-linejoin="round"/></svg>';
+      'stroke-linejoin="round"/></svg>');
     (document.body || document.documentElement).appendChild(root);
     place();
     return root;
   }
   function place() {
     const c = root && root.shadowRoot.querySelector(".c");
-    if (c) c.style.transform = "translate(" + (state.x - 3) + "px," + (state.y - 2) + "px)";
+    if (c) c.style.transform = TOUCH
+      ? "translate(" + (state.x - 20) + "px," + (state.y - 20) + "px)"
+      : "translate(" + (state.x - 3) + "px," + (state.y - 2) + "px)";
     try { sessionStorage.setItem("__demo_cursor", JSON.stringify(state)); } catch {}
   }
   const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -146,11 +156,21 @@ class Recorder {
     this.spotlights = [];
     this.marks = [];
     this.pending = [];
+    this.paused = false; // true while goto() loads: blank/white load frames are dropped
+    this.cut = 0;        // seconds of page-load time removed from the timeline
+    this.pauseAt = null;
   }
 
   async start(size) {
     this.cdp.on("Page.screencastFrame", (f) => {
-      const ts = f.metadata.timestamp; // wall-clock seconds
+      if (this.paused && this.frames.length) {
+        // Hold the last good frame instead of recording the white page a
+        // cross-origin navigation shows before the new app paints.
+        this.cdp.send("Page.screencastFrameAck", { sessionId: f.sessionId }).catch(() => {});
+        return;
+      }
+      const last = this.frames.length ? this.frames[this.frames.length - 1].ts : -Infinity;
+      const ts = Math.max(f.metadata.timestamp - this.cut, last + 0.001); // timeline seconds
       const file = path.join(this.frameDir, `f${String(this.frames.length).padStart(6, "0")}.jpg`);
       this.pending.push(fs.promises.writeFile(file, Buffer.from(f.data, "base64")));
       this.frames.push({ file, ts });
@@ -167,14 +187,28 @@ class Recorder {
   }
 
   now() {
-    return Date.now() / 1000 - this.t0;
+    return Date.now() / 1000 - this.t0 - this.cut;
+  }
+
+  /** Navigation is a cut: the load time between pause() and resume() is
+   *  removed from the timeline (frames, captions and spotlights all shift),
+   *  so a slow server never shows up as a white flash or a frozen frame. */
+  pause() {
+    this.paused = true;
+    this.pauseAt = Date.now() / 1000;
+  }
+
+  resume(keep = 0.15) {
+    if (this.pauseAt !== null) this.cut += Math.max(0, Date.now() / 1000 - this.pauseAt - keep);
+    this.pauseAt = null;
+    this.paused = false;
   }
 
   async stop() {
     const end = Date.now() / 1000;
     await this.cdp.send("Page.stopScreencast").catch(() => {});
     await Promise.all(this.pending);
-    return end - this.t0;
+    return end - this.t0 - this.cut;
   }
 }
 
@@ -199,10 +233,15 @@ function makeDemo(page, rec, cfg) {
     time: () => rec.now(),
 
     async goto(url, { wait = 900 } = {}) {
-      await page.goto(new URL(expand(url), cfg.baseURL).href, { waitUntil: "networkidle" }).catch(
-        () => page.waitForLoadState("load"),
-      );
-      await page.evaluate(() => window.__demo && window.__demo.show());
+      rec.pause(); // cut straight from the old page to the painted new one
+      try {
+        await page.goto(new URL(expand(url), cfg.baseURL).href, { waitUntil: "networkidle" })
+          .catch(() => page.waitForLoadState("load"));
+        await page.evaluate(() => window.__demo && window.__demo.show());
+        await sleep(350);
+      } finally {
+        rec.resume();
+      }
       await sleep(ms(wait));
     },
 
@@ -397,13 +436,21 @@ function encode(frames, duration, out, size, fps = 30) {
 // ------------------------------------------------------------------ main
 async function main() {
   const args = process.argv.slice(2);
-  const demoDir = path.resolve(args.find((a) => !a.startsWith("--")) ?? ".");
+  const valued = new Set(["--only", "--spec", "--shots", "--out"]);
+  const demoDir = path.resolve(
+    args.find((a, i) => !a.startsWith("--") && !valued.has(args[i - 1])) ?? ".");
   const onlyArg = args.indexOf("--only");
   const only = onlyArg >= 0 ? new Set(args[onlyArg + 1].split(",")) : null;
   const headed = args.includes("--headed");
+  // --spec / --shots / --out let one project keep several takes side by side,
+  // e.g. a desktop demo and a mobile take for shorts.
+  const opt = (name, dflt) => {
+    const i = args.indexOf(name);
+    return i >= 0 ? args[i + 1] : dflt;
+  };
 
-  const spec = JSON.parse(fs.readFileSync(path.join(demoDir, "demo.json"), "utf8"));
-  const shots = await import(pathToFileURL(path.join(demoDir, "shots.mjs")).href);
+  const spec = JSON.parse(fs.readFileSync(path.join(demoDir, opt("--spec", "demo.json")), "utf8"));
+  const shots = await import(pathToFileURL(path.join(demoDir, opt("--shots", "shots.mjs"))).href);
   const rec = spec.recording ?? {};
   const out = { width: rec.width ?? 1920, height: rec.height ?? 1080 };
   const dsf = rec.deviceScaleFactor ?? 1.25;
@@ -413,7 +460,7 @@ async function main() {
     baseURL: expand(process.env.DEMO_BASE_URL ?? rec.baseURL),
     env: process.env,
   };
-  const outDir = path.join(demoDir, "recordings");
+  const outDir = path.join(demoDir, opt("--out", "recordings"));
   fs.mkdirSync(outDir, { recursive: true });
 
   const { chromium } = loadPlaywright(demoDir);
@@ -425,7 +472,11 @@ async function main() {
     reducedMotion: "no-preference",
     ignoreHTTPSErrors: true,
     locale: rec.locale ?? "en-US",
+    // "mobile": true emulates a phone: mobile layout, touch events, no hover.
+    isMobile: !!rec.mobile,
+    hasTouch: !!rec.mobile,
   });
+  if (rec.mobile) await context.addInitScript("window.__demoTouch = true;");
   await context.addInitScript(CURSOR_SCRIPT);
 
   // Optional one-off setup (log in, seed data) — not recorded.

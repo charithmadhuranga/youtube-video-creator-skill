@@ -40,7 +40,7 @@ def main() -> None:
     demo = tmp / "demo"
     shutil.copytree(TPL / "recorder", demo / "recorder")
     shutil.copytree(TPL / "video", demo / "video")
-    for f in ("demo.json", "shots.mjs", "short.json"):
+    for f in ("demo.json", "shots.mjs", "short.json", "demo.mobile.json", "short.mobile.json"):
         shutil.copy(TPL / "fixtures" / f, demo / f)
     (tmp / ".venv").symlink_to(Path(a.venv).resolve())
 
@@ -56,10 +56,14 @@ def main() -> None:
     try:
         short = str(demo / "video" / "short_build.py")
         steps = [(build, ["record"]), (build, ["overlays"]), (build, ["compose"]),
-                 (build, ["concat"]), (build, ["grid", "final"]), (short, ["all"])]
+                 (build, ["concat"]), (build, ["grid", "final"]), (short, ["all"]),
+                 ("node", [str(demo / "recorder" / "record.mjs"), str(demo), "--spec",
+                           "demo.mobile.json", "--out", "recordings-mobile"]),
+                 (short, ["all", "--spec", "short.mobile.json"])]
         for script, step in steps:
             print(f"\n=== {Path(script).stem} {' '.join(step)}")
-            r = subprocess.run([py, script, *step], cwd=tmp)
+            cmd = ["node", *step] if script == "node" else [py, script, *step]
+            r = subprocess.run(cmd, cwd=tmp)
             if r.returncode:
                 print(f"FAIL: {step[0]}")
                 ok = False
@@ -74,7 +78,14 @@ def main() -> None:
             sw = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0",
                                  "-show_entries", "stream=width,height", "-of", "csv=p=0",
                                  str(short_mp4)], capture_output=True, text=True).stdout.strip()
+            mw = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0",
+                                 "-show_entries", "stream=width,height", "-of", "csv=p=0",
+                                 str(demo / "final" / "acme-lights-short-mobile.mp4")],
+                                capture_output=True, text=True).stdout.strip()
+            rec_m = json.loads((demo / "recordings-mobile" / "overview.json").read_text())
             checks = {
+                "mobile take is 1080x2160": rec_m["size"] == {"width": 1080, "height": 2160},
+                "mobile short is 1080x1920": mw == "1080,1920",
                 "final video": final.exists() and dur > 10,
                 "short is 1080x1920": sw == "1080,1920",
                 "short cover": (demo / "final" / "acme-lights-short-cover.jpg").exists(),

@@ -3,7 +3,7 @@ name: youtube-video-creator-skill
 description: Build three kinds of videos - (1) narration-synchronised Manim YouTube tutorial series from narration markdown + mp3 pairs (beats, timing against real audio, DrawCMS diagrams, mux, concat), (2) narration-free project screen demos of a web app, recorded with Playwright (animated cursor, click ripples, CDP screencast at 1080p30) and finished with professional Manim text animation - title card, numbered section bumpers, lower-third captions and spotlights timed to the recorded actions, music bed, YouTube chapters, and (3) vertical 1080x1920 shorts for TikTok, YouTube Shorts and Reels cut from the demo recordings, with a hook, kinetic pop-in text with accent emphasis blocks, focus crops with push-in, and an end-card call to action. Use when the user wants a tutorial video series, a product/project demo or screen recording of a web UI, a short/TikTok/Reel, or any combination.
 license: MIT
 metadata:
-  version: "2.1"
+  version: "2.2"
   author: community
 ---
 
@@ -41,12 +41,15 @@ the audio is recorded (demo clips can serve as B-roll beats).
 
 ## Short — fast path
 
-1. Record the screen demo (above). Copy `templates/demo/video/short_build.py`
-   and `shorts.py` into `demo/video/` (they come with the demo template).
+1. Record the screen demo (above). For a responsive app, also record a
+   **mobile take** (`"mobile": true` spec, `--spec/--shots/--out`) so the
+   short shows the app's real phone layout. `short_build.py` and `shorts.py`
+   come with the demo template.
 2. List the recorded markers (`demo/recordings/*.json`: caption times,
    spotlight boxes) and pick 7–10 beats with a visible change; write
    `demo/short.json` (start from `templates/demo/fixtures/short.json`).
-3. `short_build.py plan` (≤ 59 s) → `all` → check one frame per beat.
+3. `short_build.py plan [--spec short.mobile.json]` (≤ 59 s) → `all` → check
+   one frame per beat, and scan for white frames (signalstats YAVG > 90).
 4. Rules (hook first, ≤ 6-word headlines, one emphasis run, text only in the
    safe band, real footage, licensed music) → `references/shorts.md`.
 

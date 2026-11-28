@@ -1,0 +1,12 @@
+{
+  "slug": "acme-lights-short-mobile",
+  "recordings": "recordings-mobile",
+  "window": [0, 600, 1080, 1320],
+  "beats": [
+    {"section": "overview", "caption": 0, "lead": 0.2, "len": 3.2, "focus": [0, 0, 1080, 1320],
+     "zoom": 0.05, "text": "Every light. *In your pocket.*"},
+    {"section": "overview", "caption": 1, "lead": 0.3, "len": 3.4, "focus": [0, 0, 1080, 1320],
+     "zoom": 0.05, "text": "Tap. *It glows.*"}
+  ],
+  "end": {"dur": 2.5, "title": "Acme Lights", "text": "Open source lighting", "sub": "Link in bio"}
+}

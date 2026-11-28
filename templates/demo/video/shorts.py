@@ -154,6 +154,7 @@ class _Words:
                 g.base = g.copy()
                 self.items.append((g, g.get_center().copy(), blk))
                 self.group.add(g)
+        self.orphan = len(rows) > 1 and len(rows[-1]) == 1
         top = max(m.get_top()[1] for m in self.group)
         bottom = min(m.get_bottom()[1] for m in self.group)
         self.bottom_px = top_px + (top - bottom) * PX
@@ -209,11 +210,19 @@ class _Beat:
         size = 78 if hook else 66
         sub_h = 34 / 40 * 0.9 * PX + 24 if b.get("sub") else 0
         self.head = None
-        while b.get("text"):
-            self.head = _Words(b["text"], size, top_px=BAND_TOP_PX)
-            if self.head.bottom_px + sub_h <= BAND_BOTTOM_PX or size <= 40:
-                break
-            size *= 0.92                              # shrink until it fits the band
+        if b.get("text"):
+            # Largest size that fits the band; within 15 % of the start size,
+            # prefer one whose last line is not a lone word.
+            fits = []
+            while size >= 40:
+                w = _Words(b["text"], size, top_px=BAND_TOP_PX)
+                if w.bottom_px + sub_h <= BAND_BOTTOM_PX:
+                    fits.append((size, w))
+                size *= 0.95
+            base = fits[0][0] if fits else 40
+            clean = [w for s_, w in fits if s_ >= base * 0.85 and not w.orphan]
+            self.head = clean[0] if clean else (fits[0][1] if fits else
+                                                _Words(b["text"], 40, top_px=BAND_TOP_PX))
         sub_top = (self.head.bottom_px + 20) if self.head else BAND_TOP_PX
         self.sub = _Sub(b["sub"], 34, sub_top) if b.get("sub") else None
         self.hook = hook

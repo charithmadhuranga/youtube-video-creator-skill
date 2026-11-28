@@ -9,11 +9,14 @@ sections are recorded (``demo_build.py record``):
     .venv/bin/python demo/video/short_build.py compose     # → final/<slug>.mp4 + cover.jpg
     .venv/bin/python demo/video/short_build.py grid        # contact sheet
     .venv/bin/python demo/video/short_build.py all [--music bed.mp3]
+    .venv/bin/python demo/video/short_build.py all --spec short.mobile.json   # 2nd short
 
 Frame layout (pixels, 1080x1920):
     0-190      platform top bar: nothing important here
     190-590    TEXT BAND: kinetic headline + sub line
-    600-1680   FOOTAGE WINDOW: square crop of the UI, slow push-in
+    600-1680   FOOTAGE WINDOW (default; "window" in short.json): crop of the UI
+               fitted to the window's aspect, slow push-in. Mobile takes use a
+               full-width window to the bottom: [0, 600, 1080, 1320]
     1680-1920  platform caption/description area: blurred footage only
     right 150  platform action buttons: text keeps clear (RIGHT_MARGIN)
 Behind everything: the same footage, scaled to fill, blurred and darkened.
@@ -36,14 +39,12 @@ sys.path.insert(0, str(HERE))
 import demo_theme as T  # noqa: E402
 
 SPEC = DEMO / "short.json"
-REC = DEMO / "recordings"
 WORK = DEMO / "short"
 PLAN = WORK / "plan.json"
 FINAL = DEMO / "final"
 SHORTS = HERE / "shorts.py"
 W, H, FPS = 1080, 1920, 30
-WIN_Y, WIN = 600, 1080           # footage window top and size (square)
-SRC_W, SRC_H = T.WIDTH, T.HEIGHT
+DEFAULT_WINDOW = [0, 600, 1080, 1080]   # footage window x, y, w, h (desktop takes)
 MAX_SECONDS = 59.0               # under 60 s plays everywhere as a short
 
 
@@ -68,18 +69,25 @@ def venv_bin(name):
 
 
 # ------------------------------------------------------------------ plan
-def square_focus(x, y, w, h, min_side=560):
-    """Any box → a square window around its centre, clamped to the frame."""
-    side = max(w, h, min_side)
-    side = min(side, SRC_H)
+def fit_focus(x, y, w, h, aspect, src_w, src_h, min_w=560):
+    """Any box → a box with the window's aspect (w/h) around its centre,
+    grown to contain the box, clamped to the source frame."""
+    fw = max(w, h * aspect, min_w)
+    fh = fw / aspect
+    if fh > src_h:
+        fh, fw = src_h, src_h * aspect
+    if fw > src_w:
+        fw, fh = src_w, src_w / aspect
     cx, cy = x + w / 2, y + h / 2
-    fx = min(max(0, cx - side / 2), SRC_W - side)
-    fy = min(max(0, cy - side / 2), SRC_H - side)
-    return [round(fx), round(fy), round(side), round(side)]
+    fx = min(max(0, cx - fw / 2), src_w - fw)
+    fy = min(max(0, cy - fh / 2), src_h - fh)
+    return [round(fx), round(fy), round(fw), round(fh)]
 
 
-def resolve_beat(b: dict, i: int) -> dict:
-    meta = json.loads((REC / f"{b['section']}.json").read_text())
+def resolve_beat(b: dict, i: int, rec: Path, window: list) -> dict:
+    meta = json.loads((rec / f"{b['section']}.json").read_text())
+    src_w, src_h = meta["size"]["width"], meta["size"]["height"]
+    aspect = window[2] / window[3]
     if "caption" in b:
         c = meta["captions"][b["caption"]]
         start = c["t"] - b.get("lead", 0.2)
@@ -93,25 +101,28 @@ def resolve_beat(b: dict, i: int) -> dict:
         sys.exit(f"beat {i} ({b['section']}): window {start:.2f}-{end:.2f}s is too short")
     focus = b.get("focus")
     if focus in (None, "spotlight"):
-        spots = [s for s in meta.get("spotlights", [])
-                 if start - 0.5 <= s["t"] <= end] if focus == "spotlight" or focus is None else []
+        spots = [s for s in meta.get("spotlights", []) if start - 0.5 <= s["t"] <= end]
         if spots:
             s = spots[0]
-            focus = square_focus(s["x"] - 140, s["y"] - 140, s["w"] + 280, s["h"] + 280)
-        else:
-            focus = b.get("default_focus") or [600, 0, 1080, 1080]
-    elif len(focus) == 4:
-        focus = square_focus(*focus)
-    return {"section": b["section"], "from": round(start, 3), "to": round(end, 3),
+            focus = fit_focus(s["x"] - 140, s["y"] - 140, s["w"] + 280, s["h"] + 280,
+                              aspect, src_w, src_h)
+        else:   # whole width, top-anchored (right of a sidebar on wide takes)
+            focus = fit_focus(0, 0, src_w, src_h, aspect, src_w, src_h)
+    else:
+        focus = fit_focus(*focus, aspect, src_w, src_h)
+    return {"section": b["section"], "src": str(rec / f"{b['section']}.mp4"),
+            "from": round(start, 3), "to": round(end, 3),
             "speed": speed, "dur": round((end - start) / speed, 3), "focus": focus,
             "zoom": b.get("zoom", 0.10), "text": b.get("text", ""), "sub": b.get("sub", "")}
 
 
 def cmd_plan(_a=None) -> dict:
     spec = json.loads(SPEC.read_text())
+    rec = DEMO / spec.get("recordings", "recordings")
+    window = spec.get("window", DEFAULT_WINDOW)
     beats, t = [], 0.0
     for i, b in enumerate(spec["beats"]):
-        r = resolve_beat(b, i)
+        r = resolve_beat(b, i, rec, window)
         r["at"] = round(t, 3)
         t += r["dur"]
         beats.append(r)
@@ -120,7 +131,8 @@ def cmd_plan(_a=None) -> dict:
         beats.append({"end": True, "at": round(t, 3), "dur": float(end.get("dur", 3.5)),
                       **{k: end.get(k, "") for k in ("title", "text", "sub", "link")}})
         t += float(end.get("dur", 3.5))
-    plan = {"slug": spec.get("slug", "short"), "duration": round(t, 3), "beats": beats}
+    plan = {"slug": spec.get("slug", "short"), "duration": round(t, 3), "window": window,
+            "beats": beats}
     WORK.mkdir(parents=True, exist_ok=True)
     PLAN.write_text(json.dumps(plan, indent=2))
     for b in beats:
@@ -155,19 +167,23 @@ def cmd_segments(a) -> None:
             run(["ffmpeg", "-y", "-v", "error", "-loop", "1", "-i", still, "-t", f"{b['dur']}",
                  "-vf", vf, "-c:v", "libx264", "-preset", "slow", "-crf", "17", out])
             continue
-        src = REC / f"{b['section']}.mp4"
-        fx, fy, fs, _ = b["focus"]
+        src = Path(b["src"])
+        fx, fy, fw, fh = b["focus"]
+        wx, wy, ww, wh = plan.get("window", DEFAULT_WINDOW)
         n = max(1, round(b["dur"] * FPS))
         z = b["zoom"]
+        border = (f",drawbox=x=0:y=0:w=iw:h=ih:color=white@0.18:t=3"
+                  if ww < W else "")            # full-bleed windows need no frame
         fc = (
             f"[0:v]trim=start={b['from']}:end={b['to']},setpts=(PTS-STARTPTS)/{b['speed']},"
             f"fps={FPS},split[a][b];"
-            f"[b]scale=-2:{H},crop={W}:{H},boxblur=26:2,eq=brightness=-0.30:saturation=1.15[bg];"
-            f"[a]crop={fs}:{fs}:{fx}:{fy},scale={int(WIN * 1.5)}:{int(WIN * 1.5)}:flags=lanczos,"
+            f"[b]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},"
+            f"boxblur=26:2,eq=brightness=-0.30:saturation=1.15[bg];"
+            f"[a]crop={fw}:{fh}:{fx}:{fy},"
+            f"scale={int(ww * 1.5)}:{int(wh * 1.5)}:flags=lanczos,"
             f"zoompan=z='1+{z}*on/{n}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
-            f":d=1:s={WIN}x{WIN}:fps={FPS},"
-            f"drawbox=x=0:y=0:w=iw:h=ih:color=white@0.18:t=3[fg];"
-            f"[bg][fg]overlay=0:{WIN_Y},format=yuv420p[v]")
+            f":d=1:s={ww}x{wh}:fps={FPS}{border}[fg];"
+            f"[bg][fg]overlay={wx}:{wy},format=yuv420p[v]")
         run(["ffmpeg", "-y", "-v", "error", "-i", src, "-filter_complex", fc, "-map", "[v]",
              "-frames:v", str(n), "-c:v", "libx264", "-preset", "slow", "-crf", "17", out])
         last_clip = out
@@ -253,7 +269,15 @@ def main():
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("step", choices=["plan", "segments", "text", "compose", "grid", "all"])
     p.add_argument("--music", help="music bed (looped, faded, normalised to -14 LUFS)")
+    p.add_argument("--spec", default="short.json",
+                   help="short spec in demo/ (e.g. short.mobile.json); work files go to "
+                        "demo/short/<spec stem>/ so several shorts can coexist")
     a = p.parse_args()
+    global SPEC, WORK, PLAN
+    SPEC = DEMO / a.spec
+    if a.spec != "short.json":
+        WORK = DEMO / "short" / Path(a.spec).stem.replace("short.", "")
+        PLAN = WORK / "plan.json"
     globals()[f"cmd_{a.step}"](a)
 
 

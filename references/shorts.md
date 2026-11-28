@@ -22,6 +22,33 @@ demo/short.json ──► plan      (beats → timeline, resolves caption/spotli
 .venv/bin/python demo/video/short_build.py compose
 ```
 
+## Mobile takes (recommended for shorts)
+
+A short of a responsive web app looks native when the footage is the app's
+**own phone layout**, not a crop of the desktop page. Record a second take
+with a phone viewport and point the short at it:
+
+```bash
+# demo/demo.mobile.json: same sections you need, plus
+#   "recording": {"mobile": true, "width": 1080, "height": 2160, "deviceScaleFactor": 2.7692, …}
+#   → 390x780 CSS viewport, touch events, mobile layout, finger-dot touches
+node demo/recorder/record.mjs demo --spec demo.mobile.json --shots shots_mobile.mjs --out recordings-mobile
+.venv/bin/python demo/video/short_build.py all --spec short.mobile.json
+```
+
+`short.mobile.json` sets `"recordings": "recordings-mobile"` and a full-width
+window from the text band to the bottom, `"window": [0, 600, 1080, 1320]`.
+A 1080-wide phone take then needs no scaling: crops are 1080×1320 slices of
+the app, pixel-sharp. Focus boxes are `[x, y, w, h]` in the take's pixels
+and are fitted to the window's aspect automatically. Use `zoom` 0.05–0.06
+(a phone screen is already close-up). Mobile shots usually differ from the
+desktop shots (bottom navigation, hamburger menu, one column, scrolling):
+write a separate `shots_mobile.mjs` (it can re-export `setup` from
+`shots.mjs`) and survey the phone layout with screenshots first.
+
+The bottom 240 px of the window sit under the platform's caption area: keep
+the action higher in the crop.
+
 ## Frame layout (1080×1920)
 
 | px (from top) | content |
@@ -57,7 +84,10 @@ Behind everything: the same footage scaled to fill, blurred and darkened.
   (starts `lead` s before recorded caption *i*, lasts `len` s or the caption's
   duration): captions mark exactly when each action happens.
 - `speed`: >1 compresses slow UI actions (1.3–1.8 reads as snappy, not rushed).
-- `focus`: `[x, y, w, h]` in recording pixels (made square, clamped), or
+- `recordings` (top level): which take to cut from (default `recordings`).
+- `window` (top level): footage window `[x, y, w, h]` in the short's pixels
+  (default `[0, 600, 1080, 1080]`; mobile takes: `[0, 600, 1080, 1320]`).
+- `focus`: `[x, y, w, h]` in recording pixels (fitted to the window's aspect, clamped), or
   `"spotlight"` (around the first recorded spotlight in the window). Default:
   the 1080×1080 area right of a typical sidebar. Smaller squares = bigger UI;
   600–800 px makes UI text readable on a phone.
@@ -102,3 +132,5 @@ Behind everything: the same footage scaled to fill, blurred and darkened.
 | headline shrinks very small | too many words for the band | shorten the headline (≤ 6 words) |
 | UI unreadable in the window | focus square too large | use a 600–800 px focus on the element |
 | short > 59 s | too many/long beats | drop a beat or raise `speed` |
+| white flash / frozen frame at a page change | old recordings made before navigation cuts | re-record that section: `goto()` now cuts load time out of the take |
+| several shorts overwrite each other | same spec | use `--spec short.<name>.json`; work files go to `demo/short/<name>/` |

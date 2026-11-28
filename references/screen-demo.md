@@ -91,6 +91,12 @@ the day).
   applied after `start` loads and **before the first frame**. Use it for
   anything sensitive that is visible when the section opens; a `redact()`
   call inside the shot leaves the opening frames unblurred.
+- `mobile: true` emulates a phone (`isMobile` + `hasTouch`): the app renders
+  its mobile layout, and the cursor becomes a finger dot that shows only
+  while pressing. Typical: `width 1080, height 2160, deviceScaleFactor
+  2.7692` (390×780 CSS). Keep it in a second spec (`demo.mobile.json`) and
+  record with `--spec demo.mobile.json --shots shots_mobile.mjs --out
+  recordings-mobile`.
 - `pace` multiplies every hold/move duration; 1.15–1.3 for complex screens.
 
 ## shots.mjs: the recorder API
@@ -112,7 +118,7 @@ export async function lights(demo) {
 
 | call | effect |
 |---|---|
-| `goto(url)` | navigate (relative to baseURL), wait for network idle |
+| `goto(url)` | navigate (relative to baseURL), wait for network idle. **Navigation is a cut**: the load time is removed from the take (frames and markers shift), so a slow server never shows as a white flash or a frozen frame |
 | `move(target)` / `hover(target)` | animated cursor along a slight arc (eased), real mouse follows |
 | `click(target, {hold})` | move → press scale + ripple → click → hold |
 | `type(target, text, {secret})` | click, clear, type at human speed; `secret` types fast |
