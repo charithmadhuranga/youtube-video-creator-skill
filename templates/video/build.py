@@ -31,7 +31,8 @@ ROOT = HERE.parent  # project root
 sys.path.insert(0, str(HERE))
 
 from segments import ORDER, SEGMENTS  # noqa: E402
-from timing import build_all, write_schedule  # noqa: E402
+from timing import build_all, build_schedule, write_schedule  # noqa: E402
+import theme as T  # noqa: E402
 
 MANIM = ROOT / ".venv" / "bin" / "manim"
 MEDIA = ROOT / "manim_build"
@@ -202,6 +203,10 @@ def cmd_mux(args: argparse.Namespace) -> None:
             sys.exit(f"missing {video} - run `build.py render {seg_id}` first")
         audio = ROOT / SEGMENTS[seg_id]["audio"]
         out = muxed_video(seg_id)
+        clips = [b for b in build_schedule(SEGMENTS[seg_id], ROOT)["beats"]
+                 if b["type"] == "clip"]
+        if clips:
+            video = composite_clips(seg_id, video, clips)
         print(f"muxing {seg_id} <- {audio.name}")
         run([
             "ffmpeg", "-y", "-i", video, "-i", audio,
@@ -213,6 +218,60 @@ def cmd_mux(args: argparse.Namespace) -> None:
             out,
         ])
         print(f"  -> {out.relative_to(ROOT)}")
+
+
+def fit_clip(src_len: float, beat_len: float) -> tuple[float, float]:
+    """Speed factor and resulting length for a clip shown during a beat.
+
+    The clip is re-timed toward the beat length within CLIP_SPEED_RANGE; the
+    remainder is handled by trimming (too long) or holding the last frame
+    (too short), so the narration is never cut and the footage never jumps.
+    """
+    lo, hi = T.CLIP_SPEED_RANGE
+    speed = min(hi, max(lo, src_len / max(beat_len, 0.1)))
+    return speed, src_len / speed
+
+
+def composite_clips(seg_id: str, scene: Path, clips: list[dict]) -> Path:
+    """Overlay recorded demo footage into the clip beats' frames."""
+    x, y, w, h = T.CLIP_BOX_PX
+    ow, oh = int(w * 1.25) // 2 * 2 + 2, int(h * 1.25) // 2 * 2 + 2   # even oversample for the push-in
+    out = scene.with_name(f"{scene.stem}.clips.mp4")
+    inputs, chains, last = ["-i", scene], [], "[0:v]"
+    for k, b in enumerate(clips, 1):
+        c = b["clip"]
+        src = ROOT / c["src"]
+        if not src.exists():
+            sys.exit(f"{seg_id} beat {b['i']}: clip {src} not found")
+        a, z = float(c.get("from", 0)), float(c["to"])
+        lead = min(T.CLIP_LEAD, b["duration"] * 0.15)   # let the frame draw first
+        start, dur = b["start"] + lead, b["duration"] - lead
+        speed, length = fit_clip(z - a, dur)
+        hold = max(0.0, dur - length)
+        fade = min(T.CLIP_FADE, dur / 4)
+        inputs += ["-ss", f"{a:.3f}", "-t", f"{z - a:.3f}", "-i", src]
+        chains.append(
+            f"[{k}:v]setpts=(PTS-STARTPTS)/{speed:.4f},fps=30,"
+            f"scale={ow}:{oh}:force_original_aspect_ratio=decrease:force_divisible_by=2,"
+            f"pad={ow}:{oh}:(ow-iw)/2:(oh-ih)/2:color={T.BG},"
+            f"tpad=stop_mode=clone:stop_duration={hold + 0.05:.3f},"
+            f"trim=duration={dur:.3f},"
+            # slow push-in over the whole beat: a held last frame still moves
+            f"zoompan=z='1+{T.CLIP_PUSH_IN}*on/{max(1, round(dur * 30))}'"
+            f":x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={w}x{h}:fps=30,"
+            f"format=yuva420p,"
+            f"fade=t=in:st=0:d={fade:.2f}:alpha=1,"
+            f"fade=t=out:st={max(0, dur - fade):.3f}:d={fade:.2f}:alpha=1,"
+            f"setpts=PTS+{start:.3f}/TB[c{k}];"
+            f"{last}[c{k}]overlay={x}:{y}:eof_action=pass:"
+            f"enable='between(t,{start:.3f},{start + dur:.3f})'[v{k}]")
+        last = f"[v{k}]"
+        print(f"  clip {b['clip']['src']} {a:.1f}-{z:.1f}s x{speed:.2f} "
+              f"-> {start:.1f}s for {dur:.1f}s" + (f" (holds {hold:.1f}s)" if hold > 0.05 else ""))
+    run(["ffmpeg", "-y", "-v", "error", *inputs, "-filter_complex", ";".join(chains),
+         "-map", last, "-c:v", "libx264", "-preset", "slow", "-crf", "17",
+         "-pix_fmt", "yuv420p", "-r", "30", out])
+    return out
 
 
 def cmd_concat(_: argparse.Namespace) -> None:

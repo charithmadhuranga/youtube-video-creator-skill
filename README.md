@@ -46,6 +46,7 @@ narration/*.md + *.mp3  ──►  verify (ASR)  ──►  beats spec (paragrap
 | `references/drawcms-diagrams.md` | Diagram spec authoring + video integration rules |
 | `references/screen-demo.md` | Screen-demo mode: recorder API, spec, caption rules, failure table |
 | `references/shorts.md` | Shorts mode: safe zones, short.json, kinetic text rules, failure table |
+| `references/demo-clips.md` | Cut to specific demo moments inside narrated tutorials (`<!-- demo: … -->` cues) |
 | `references/verification.md` | Probes, frame grids, bounds checks, failure table |
 | `templates/video/` | The complete working pipeline (`beats`, `timing`, `segments`, `scenes`, `theme`, `build`) |
 | `templates/fixtures/` | 3-chapter fixture narration for a first smoke run |
@@ -109,6 +110,14 @@ npm i -D playwright && npx playwright install chromium   # or DEMO_NODE_MODULES=
 ```
 
 Details: `references/screen-demo.md`.
+
+## Demo clips inside tutorials
+
+Put `<!-- demo: devices 4.2-12.2 label="Adding a light" -->` above a
+narration paragraph and that window of `demo/recordings/devices.mp4` plays in
+a framed box while the paragraph is spoken (`timing.cue_beats` +
+`build.py mux`). Check fit with `templates/check_cues.py`. Details:
+`references/demo-clips.md`.
 
 ## Quickstart: short (TikTok / YouTube Shorts / Reels)
 

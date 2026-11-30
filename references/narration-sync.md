@@ -41,6 +41,11 @@ Common false alarms:
 
 ## 2. The paragraph model
 
+HTML comments in the markdown are never spoken: they hold demo-clip cues
+(`<!-- demo: section from-to -->`, see `demo-clips.md`) and notes. Both the
+paragraph splitter and `verify_narration.py` strip them.
+
+
 `timing.read_paragraphs(md)`:
 
 1. Drop heading lines (`^#{1,6}`).

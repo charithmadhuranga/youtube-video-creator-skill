@@ -16,6 +16,9 @@ Beat vocabulary (see ``segments.py`` for the content):
     quote         caveat / emphasis card
     grid          a matrix of cards
     code          monospace block
+    clip          a recorded demo clip plays in a framed 16:9 window
+                  (Manim draws the frame + label; build.py mux composites
+                  the footage at the beat's scheduled time)
     outro         closing card
 
 An architecture beat renders the diagram exactly as DrawCMS computed it:
@@ -64,6 +67,11 @@ HEADER_Y = 3.55
 CONTENT_TOP = 2.85
 CONTENT_BOTTOM = -3.15
 HALF_W = 7.11
+
+# --- clip window (pixels in the 1920x1080 frame); build.py mux composites
+# the demo footage into exactly this box --------------------------------
+CLIP_BOX_PX = T.CLIP_BOX_PX
+_PX_PER_UNIT = 1920 / 14.2222
 
 # --- region the DrawCMS diagram is fitted into ----------------------------
 REGION_W = 13.4
@@ -412,6 +420,11 @@ class SegmentScene(Scene):
                 anims.append(FadeIn(lab))
             return LaggedStart(*anims, lag_ratio=0.1)
 
+        if btype == "clip":
+            frame, label = mob.submobjects
+            return LaggedStart(Create(frame), FadeIn(label, shift=RIGHT * 0.2),
+                               lag_ratio=0.3)
+
         if btype == "outro":
             anims = []
             for p in mob.submobjects:
@@ -467,6 +480,28 @@ class SegmentScene(Scene):
         group = VGroup(*parts).arrange(DOWN, buff=0.36)
         group.move_to([0, 0.3, 0])
         return group
+
+    def _r_clip(self, beat, seg):
+        """Frame + label for a demo clip; the footage itself is composited
+        into CLIP_BOX_PX at mux time (Manim cannot play video)."""
+        x, y, w, h = CLIP_BOX_PX
+        cx = (x + w / 2 - 960) / _PX_PER_UNIT
+        cy = (540 - (y + h / 2)) / _PX_PER_UNIT
+        frame = RoundedRectangle(width=w / _PX_PER_UNIT + 0.08,
+                                 height=h / _PX_PER_UNIT + 0.08, corner_radius=0.08,
+                                 stroke_color=T.ACCENT, stroke_width=2.5)
+        frame.set_fill(T.CARD, 1).move_to([cx, cy, 0])
+        chip_t = _text(beat.get("eyebrow", "LIVE DEMO"), 20, T.BG, bold=True)
+        chip = _card(chip_t.width + 0.36, 0.42, fill=T.ACCENT, stroke=T.ACCENT,
+                     radius=0.1)
+        chip_t.move_to(chip.get_center())
+        parts = [VGroup(chip, chip_t)]
+        if beat.get("label"):
+            parts.append(_text(beat["label"], 24, T.TEXT_DIM))
+        label = VGroup(*parts).arrange(RIGHT, buff=0.28)
+        label.move_to([frame.get_left()[0] + label.width / 2,
+                       frame.get_top()[1] + 0.34, 0])
+        return VGroup(frame, label)
 
     def _r_statement(self, beat, seg):
         parts = [_text(beat["text"], 56, T.TEXT, bold=True)]

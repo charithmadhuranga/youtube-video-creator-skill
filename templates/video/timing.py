@@ -33,6 +33,12 @@ from pathlib import Path
 from typing import Any
 
 HEADING_RE = re.compile(r"^#{1,6}\s*.*$", re.MULTILINE)
+# HTML comments are never spoken: they carry demo-clip cues (and notes).
+COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
+# <!-- demo: <section> <from>-<to> [paras=N] [label="..."] -->
+CUE_RE = re.compile(
+    r"<!--\s*demo:\s*(?P<section>[\w.-]+)\s+(?P<a>\d+(?:\.\d+)?)\s*-\s*"
+    r"(?P<b>\d+(?:\.\d+)?)(?P<opts>.*?)-->", re.DOTALL)
 
 
 def probe_duration(path: Path) -> float:
@@ -58,13 +64,69 @@ def read_paragraphs(md_path: Path) -> list[str]:
     blank lines. Whitespace inside a paragraph is normalised to single spaces
     so character weighting is not distorted by line wrapping.
     """
+    return _parse(md_path)[0]
+
+
+def _parse(md_path: Path) -> tuple[list[str], list[dict[str, Any]]]:
+    """Paragraphs (comments removed) + demo cues attached to paragraph indices.
+
+    A cue applies to the paragraph that follows it (in the same chunk or the
+    next one) and, with ``paras=N``, to the N paragraphs starting there.
+    """
     text = HEADING_RE.sub("", md_path.read_text(encoding="utf-8"))
     paras: list[str] = []
+    cues: list[dict[str, Any]] = []
+    pending: list[dict[str, Any]] = []
     for chunk in re.split(r"\n\s*\n", text):
-        flat = " ".join(chunk.split())
+        for m in CUE_RE.finditer(chunk):
+            opts = m.group("opts")
+            n = re.search(r"paras\s*=\s*(\d+)", opts)
+            label = re.search(r'label\s*=\s*"([^"]*)"', opts)
+            pending.append({"section": m.group("section"),
+                            "from": float(m.group("a")), "to": float(m.group("b")),
+                            "n": int(n.group(1)) if n else 1,
+                            "label": label.group(1) if label else ""})
+        flat = " ".join(COMMENT_RE.sub(" ", chunk).split())
         if flat:
+            for c in pending:
+                c["para"] = len(paras)
+                cues.append(c)
+            pending = []
             paras.append(flat)
-    return paras
+    if pending:
+        raise ValueError(f"{md_path}: demo cue after the last paragraph")
+    return paras, cues
+
+
+def read_cues(md_path: Path) -> list[dict[str, Any]]:
+    """Demo-clip cues in a narration markdown (see ``CUE_RE``)."""
+    return _parse(md_path)[1]
+
+
+def cue_beats(md_path: Path, recordings: str = "demo/recordings",
+              label_prefix: str = "LIVE DEMO") -> list[dict[str, Any]]:
+    """``clip`` beats for every demo cue in a script.
+
+    Combine with hand-written beats via ``merge_beats`` -- together they must
+    still tile the script (``build_schedule`` checks it).
+    """
+    beats = []
+    for c in read_cues(md_path):
+        beats.append({
+            "type": "clip",
+            "paras": (c["para"], c["para"] + c["n"]),
+            "label": c["label"],
+            "eyebrow": label_prefix,
+            "clip": {"src": f"{recordings}/{c['section']}.mp4",
+                     "from": c["from"], "to": c["to"]},
+        })
+    return beats
+
+
+def merge_beats(*groups: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Merge beat lists (e.g. hand-written + ``cue_beats``) in script order."""
+    beats = [b for g in groups for b in g]
+    return sorted(beats, key=lambda b: (b["paras"][0], b["paras"][1]))
 
 
 def allocate(paragraphs: list[str], total: float) -> list[dict[str, float]]:

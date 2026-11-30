@@ -60,6 +60,14 @@ the narration window instead of appearing at once. If the window is too
 short (<0.25s per item) it falls back to one block fade. After the reveal the
 group is re-`add`ed so the next beat can `FadeOut` it as a unit.
 
+## Clip beats (demo footage)
+
+`clip` beats play a window of a screen-demo recording in a framed 16:9 box
+while the narration describes it. Manim draws only the frame + `LIVE DEMO`
+label; `build.py mux` composites the footage. They are usually generated from
+`<!-- demo: … -->` cues in the narration (`timing.cue_beats`). Full guide:
+`references/demo-clips.md`.
+
 ## Architecture beats (DrawCMS)
 
 ```python

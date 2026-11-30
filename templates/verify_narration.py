@@ -42,8 +42,9 @@ def normalise(text: str) -> list[str]:
 
 def read_script(md: Path) -> str:
     """Narration text of a markdown: drop heading lines, join the rest."""
-    lines = [ln for ln in md.read_text(encoding="utf-8").splitlines()
-             if not ln.lstrip().startswith("#")]
+    # HTML comments (demo-clip cues, notes) are not spoken.
+    text = re.sub(r"<!--.*?-->", " ", md.read_text(encoding="utf-8"), flags=re.DOTALL)
+    lines = [ln for ln in text.splitlines() if not ln.lstrip().startswith("#")]
     return " ".join(lines)
 
 
