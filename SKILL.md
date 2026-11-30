@@ -3,7 +3,7 @@ name: youtube-video-creator-skill
 description: Build three kinds of videos - (1) narration-synchronised Manim YouTube tutorial series from narration markdown + mp3 pairs (beats, timing against real audio, DrawCMS diagrams, mux, concat), (2) narration-free project screen demos of a web app, recorded with Playwright (animated cursor, click ripples, CDP screencast at 1080p30) and finished with professional Manim text animation - title card, numbered section bumpers, lower-third captions and spotlights timed to the recorded actions, music bed, YouTube chapters, and (3) vertical 1080x1920 shorts for TikTok, YouTube Shorts and Reels cut from the demo recordings, with a hook, kinetic pop-in text with accent emphasis blocks, focus crops with push-in, and an end-card call to action. Use when the user wants a tutorial video series, a product/project demo or screen recording of a web UI, a short/TikTok/Reel, or any combination.
 license: MIT
 metadata:
-  version: "2.3"
+  version: "2.4"
   author: community
 ---
 
@@ -16,6 +16,12 @@ Three modes share one palette and theme file:
 | **Tutorial** (narrated) | narration `.md` + `.mp3` per chapter | Manim motion-graphics chapters + full video, synced to the voice | this file → `references/workflow.md` |
 | **Screen demo** (no narration) | a running web app + `demo.json` + `shots.mjs` | Playwright screen recording per section with animated captions, bumpers, title/outro, chapters | `references/screen-demo.md` |
 | **Short** (vertical, no narration) | the demo's recordings + `short.json` | 1080×1920, ≤ 59 s: hook, kinetic pop-in text, focus crops, end-card CTA, cover image | `references/shorts.md` |
+
+Engineering tutorials get **animated technical diagrams**: `circuit`
+schematics (chips, MOSFETs, strips, buses with travelling signal pulses),
+`chart`s (curves, live PWM, partition bars, byte layouts, timelines, queues)
+and `flow`s (architecture and workflows with a moving token) →
+`references/diagrams.md`.
 
 A narrated tutorial can **cut to specific moments of the demo recordings**
 while the narrator explains them: `<!-- demo: section from-to -->` cues in
@@ -125,8 +131,10 @@ Run everything from the project root (the folder holding `video/`).
 4. **DrawCMS diagrams (optional).** Author typed JSON specs in `.drawcms/`,
    build receipts, drive them with `architecture` beats that highlight subsets
    per beat. → `references/drawcms-diagrams.md`
-5. **Render one scene first** (`build.py render intro --force`), inspect
-   frames, then render the rest. → `references/verification.md`
+5. **Preview, then render one scene first.** Iterate on visuals with
+   `video/preview.py` or `manim -ql` of a chapter and a contact sheet of one
+   frame per beat; then `build.py render intro --force`, check a 1080p
+   frame of every new diagram, then render the rest. → `references/verification.md`
 6. **Verify.** Beats probe, frame grid, full-res crops of every diagram
    beat, bounds checks. → `references/verification.md`
 7. **Mux + concat.** `build.py mux --force` then `build.py concat`
@@ -174,10 +182,14 @@ Detailed command reference and layout rationale → `references/workflow.md`.
 | `references/drawcms-diagrams.md` | Spec authoring, integration, layout rules |
 | `references/screen-demo.md` | Screen-demo mode: recorder API, demo.json, captions, invariants, failure table |
 | `references/shorts.md` | Shorts mode: layout safe zones, short.json, kinetic text, rules, failure table |
+| `references/diagrams.md` | Circuit, chart and flow beats: spec formats, routing, motion, rules |
 | `references/demo-clips.md` | Demo footage inside narrated tutorials: cue syntax, writing narration for clips, clip beats, compositing |
 | `references/verification.md` | Probes, frame grids, bbox checks, failure table |
 | `templates/` | Drop-in pipeline code + fixture narration + smoke test |
 | `templates/demo/` | Screen-demo recorder (`recorder/record.mjs`), Manim overlays + build (`video/`), shorts (`video/shorts.py`, `video/short_build.py`), fixture app/spec/shots/short |
+| `templates/video/diagrams.py` | Circuit / chart / flow builders (entrance, restyle, live motion) |
+| `templates/video/preview.py` | Render any beat list without audio (`PREVIEW=beats.json manim -ql …`) |
+| `templates/diagram_smoke_test.py` | Renders one beat of every diagram kind and checks each shows content |
 | `templates/check_cues.py` | Lists every demo cue: clip length vs talk time, speed, hold/trim |
 | `templates/clip_smoke_test.py` | Proves cue → clip beat → render → mux with footage in the frame |
 | `templates/demo_smoke_test.py` | Proves the demo + shorts toolchain: record → overlays → compose → concat → grid → short |

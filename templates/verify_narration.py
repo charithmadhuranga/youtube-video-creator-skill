@@ -48,6 +48,19 @@ def read_script(md: Path) -> str:
     return " ".join(lines)
 
 
+def decode_audio(path: Path):
+    """16 kHz mono float32 samples via ffmpeg.
+
+    faster-whisper's own decoder needs a recent PyAV, while Manim pins an
+    older one in the same venv; decoding with ffmpeg avoids the clash.
+    """
+    import subprocess
+    import numpy as np
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-f", "s16le", "-ac", "1",
+                          "-ar", "16000", "-"], capture_output=True, check=True).stdout
+    return np.frombuffer(raw, np.int16).astype(np.float32) / 32768.0
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("dir", nargs="?", default="narration",
@@ -99,7 +112,7 @@ def main() -> None:
     print("-" * 46)
     for md in pairs:
         script = normalise(read_script(md))
-        segments, _info = model.transcribe(str(md.with_suffix(".mp3")),
+        segments, _info = model.transcribe(decode_audio(md.with_suffix(".mp3")),
                                            beam_size=5)
         asr = normalise(" ".join(s.text for s in segments))
         ratio = (SequenceMatcher(None, script, asr).ratio()

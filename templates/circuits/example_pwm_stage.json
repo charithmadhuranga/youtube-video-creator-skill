@@ -1,0 +1,145 @@
+{
+ "components": [
+  {
+   "id": "pca",
+   "kind": "chip",
+   "x": -4.5,
+   "y": 0,
+   "w": 2.4,
+   "h": 2.0,
+   "label": "PCA9685",
+   "sub": "1 kHz \u00b7 12-bit",
+   "accent": "pwm",
+   "pins": {
+    "right": [
+     "CH0",
+     "CH1"
+    ]
+   }
+  },
+  {
+   "id": "m0",
+   "kind": "mosfet",
+   "x": -1.2,
+   "y": 1.3,
+   "label": "MOSFET"
+  },
+  {
+   "id": "m1",
+   "kind": "mosfet",
+   "x": -1.2,
+   "y": -1.7,
+   "label": "MOSFET"
+  },
+  {
+   "id": "s0",
+   "kind": "led_strip",
+   "x": 2.0,
+   "y": 2.6,
+   "w": 3.2,
+   "leds": 7,
+   "label": "LED strip 1 \u00b7 24 V",
+   "color": "#f4a437"
+  },
+  {
+   "id": "s1",
+   "kind": "led_strip",
+   "x": 2.0,
+   "y": -0.4,
+   "w": 3.2,
+   "leds": 7,
+   "label": "LED strip 2 \u00b7 24 V",
+   "color": "#ffd9a0"
+  },
+  {
+   "id": "psu",
+   "kind": "psu",
+   "x": 6.2,
+   "y": 1.1,
+   "w": 1.8,
+   "h": 1.2,
+   "label": "24 V DC",
+   "sub": "supply"
+  },
+  {
+   "id": "g0",
+   "kind": "ground",
+   "x": -1.065,
+   "y": 0.35
+  },
+  {
+   "id": "g1",
+   "kind": "ground",
+   "x": -1.065,
+   "y": -2.65
+  },
+  {
+   "id": "g2",
+   "kind": "ground",
+   "x": 4.7,
+   "y": -0.1
+  }
+ ],
+ "nets": [
+  {
+   "id": "ch0",
+   "from": "pca.right.0",
+   "to": "m0.g",
+   "sig": "pwm",
+   "label": "PWM",
+   "label_at": 0.3
+  },
+  {
+   "id": "ch1",
+   "from": "pca.right.1",
+   "to": "m1.g",
+   "sig": "pwm",
+   "label": "PWM",
+   "label_at": 0.3
+  },
+  {
+   "id": "ret0",
+   "from": "s0.minus",
+   "to": "m0.d",
+   "sig": "gpio"
+  },
+  {
+   "id": "ret1",
+   "from": "s1.minus",
+   "to": "m1.d",
+   "sig": "gpio"
+  },
+  {
+   "id": "v0",
+   "from": "psu.plus",
+   "to": "s0.plus",
+   "sig": "power",
+   "label": "+24 V",
+   "label_at": 0.25
+  },
+  {
+   "id": "v1",
+   "from": "psu.plus",
+   "to": "s1.plus",
+   "sig": "power"
+  },
+  {
+   "id": "gs0",
+   "from": "m0.s",
+   "to": "g0.top",
+   "sig": "gnd"
+  },
+  {
+   "id": "gs1",
+   "from": "m1.s",
+   "to": "g1.top",
+   "sig": "gnd"
+  },
+  {
+   "id": "gp",
+   "from": "psu.minus",
+   "to": "g2.top",
+   "sig": "gnd"
+  }
+ ]
+}

@@ -39,6 +39,14 @@ Common false alarms:
 - **Headings**: `# ch1` lines are ignored on both sides (the verifier drops
   `#` lines; `timing.read_paragraphs` drops them too).
 
+Audio is decoded with ffmpeg and passed to faster-whisper as samples, so a
+PyAV version pinned by Manim in the same venv never breaks verification.
+
+A recording that fails with a low ratio often contains **another chapter's
+narration** (e.g. the previous chapter read first). Transcribe with word
+timestamps around the boundary, find the silence (`silencedetect`), and
+build a trimmed working copy (keep the original untouched).
+
 ## 2. The paragraph model
 
 HTML comments in the markdown are never spoken: they hold demo-clip cues

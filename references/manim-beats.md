@@ -60,6 +60,13 @@ the narration window instead of appearing at once. If the window is too
 short (<0.25s per item) it falls back to one block fade. After the reveal the
 group is re-`add`ed so the next beat can `FadeOut` it as a unit.
 
+## Diagram beats (circuit, chart, flow)
+
+Animated technical diagrams for engineering tutorials, built in
+`video/diagrams.py`: schematics with signal pulses, charts with live motion,
+workflow grids with a travelling token. Consecutive beats on the same circuit
+or flow restyle in place. Full guide: `references/diagrams.md`.
+
 ## Clip beats (demo footage)
 
 `clip` beats play a window of a screen-demo recording in a framed 16:9 box

@@ -45,6 +45,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import theme as T
 from segments import SEGMENTS
 from timing import build_schedule
+import diagrams as D
 
 from manim import (
     LEFT, RIGHT, UP, DOWN, ORIGIN, BOLD, AnimationGroup, Arrow, Create,
@@ -70,6 +71,7 @@ HALF_W = 7.11
 
 # --- clip window (pixels in the 1920x1080 frame); build.py mux composites
 # the demo footage into exactly this box --------------------------------
+D_TYPES = ("circuit", "chart", "flow")
 CLIP_BOX_PX = T.CLIP_BOX_PX
 _PX_PER_UNIT = 1920 / 14.2222
 
@@ -102,6 +104,42 @@ def _char_width(size: int, *, bold: bool = False, mono: bool = False) -> float:
     return (0.0085 if bold else 0.0074) * size
 
 
+def _width_of(s: str, size: int, bold: bool, mono: bool) -> float:
+    return Text(s, font=T.FONT_MONO if mono else T.FONT, font_size=size,
+                weight=BOLD if bold else "NORMAL", disable_ligatures=True).width
+
+
+def _measured_wrap(s: str, size: int, *, bold: bool, mono: bool, max_width: float,
+                   break_words: bool) -> str:
+    """Greedy wrap on real rendered widths (any font), never at hyphens, and
+    without a lone last word when the line above can spare one."""
+    if _width_of(s, size, bold, mono) <= max_width:
+        return s
+    words, lines, cur = s.split(), [], []
+    for w in words:
+        if cur and _width_of(" ".join(cur + [w]), size, bold, mono) > max_width:
+            lines.append(cur)
+            cur = [w]
+        else:
+            cur.append(w)
+    if cur:
+        lines.append(cur)
+    if (len(lines) > 1 and len(lines[-1]) == 1 and len(lines[-2]) > 2
+            and _width_of(" ".join(lines[-2][-1:] + lines[-1]), size, bold, mono) <= max_width):
+        lines[-1].insert(0, lines[-2].pop())
+    out = [" ".join(l) for l in lines]
+    if break_words:   # a single token wider than the line: hard-wrap it
+        fixed = []
+        for l in out:
+            if _width_of(l, size, bold, mono) > max_width * 1.02 and " " not in l:
+                per = max(4, int(len(l) * max_width / _width_of(l, size, bold, mono)))
+                fixed += [l[i:i + per] for i in range(0, len(l), per)]
+            else:
+                fixed.append(l)
+        out = fixed
+    return "\n".join(out)
+
+
 def _text(s: str, size: int = 32, color: str = T.TEXT, *,
           bold: bool = False, mono: bool = False,
           align: str = "center", max_width: float = 12.8,
@@ -115,11 +153,8 @@ def _text(s: str, size: int = 32, color: str = T.TEXT, *,
     expected to scale the result down instead).
     """
     if s and "\n" not in s:
-        limit = max(8, int(max_width / _char_width(size, bold=bold, mono=mono)))
-        if align == "left":
-            limit = min(limit, 60)
-        if len(s) > limit:
-            s = _wrap(s, limit, break_words=break_words)
+        s = _measured_wrap(s, size, bold=bold, mono=mono, max_width=max_width,
+                           break_words=break_words)
     kwargs: dict[str, Any] = {}
     if bold:
         kwargs["weight"] = BOLD
@@ -208,6 +243,8 @@ class SegmentScene(Scene):
         self._arch_wrap: VGroup | None = None      # on-screen heading wrapper
         self._arch_wrap_key: tuple | None = None
         self._pending_reveal: list = []
+        self._diag: dict = {}          # key -> Diagram (circuit/chart/flow)
+        self._diag_of: dict = {}       # id(mob) -> Diagram
 
         self._draw_header(seg)
 
@@ -218,6 +255,8 @@ class SegmentScene(Scene):
 
         top = self._top_mobjects()
         if top:
+            for m in top:
+                m.suspend_updating(recursive=True)
             self.play(*[FadeOut(m) for m in top], run_time=0.6)
 
     # -- persistent chrome ------------------------------------------------
@@ -234,7 +273,7 @@ class SegmentScene(Scene):
         title.move_to([badge_box.get_right()[0] + 0.34 + title.width / 2,
                        HEADER_Y, 0])
 
-        brand = _text("PROTO VISION LAB", 20, T.TEXT_MUTED, bold=True)
+        brand = _text(getattr(T, "BRAND", ""), 20, T.TEXT_MUTED, bold=True)
         brand.move_to([HALF_W - 0.6 - brand.width / 2, HEADER_Y, 0])
 
         rule = Line(
@@ -263,6 +302,10 @@ class SegmentScene(Scene):
     # -- beat dispatch ----------------------------------------------------
     def _build_beat(self, beat: dict[str, Any], seg: dict[str, Any]):
         self._pending_reveal = []
+        if not hasattr(self, "_diag"):        # probes may skip construct()
+            self._diag, self._diag_of = {}, {}
+        if beat["type"] not in D_TYPES:
+            self._diag.pop("_last", None)
         renderer = getattr(self, f"_r_{beat['type']}", None)
         if renderer is None:
             raise ValueError(f"unknown beat type {beat['type']!r}")
@@ -276,6 +319,9 @@ class SegmentScene(Scene):
 
         fade_t = 0.0 if prev is None or same else min(0.30, dur * 0.25)
         in_t = 0.0 if same else min(0.95, max(0.34, dur * 0.34))
+        if btype in D_TYPES and not same:
+            # technical diagrams draw themselves: give them time
+            in_t = min(3.0, max(1.2, dur * 0.3))
 
         if btype == "bullets":
             # The reveal itself fills the beat: fade-out plus staggered reveal
@@ -283,6 +329,7 @@ class SegmentScene(Scene):
             budget = max(0.4, dur - fade_t)
             elapsed = 0.0
             if fade_t > 0:
+                prev.suspend_updating(recursive=True)
                 self.play(FadeOut(prev), run_time=fade_t)
                 elapsed += fade_t
             elapsed += self._play_bullets(mob, budget)
@@ -294,6 +341,9 @@ class SegmentScene(Scene):
 
             elapsed = 0.0
             if fade_t > 0:
+                # live diagrams stop moving while they fade (an updater that
+                # rebuilds text mid-FadeOut breaks Manim's interpolation)
+                prev.suspend_updating(recursive=True)
                 self.play(FadeOut(prev), run_time=fade_t)
                 elapsed += fade_t
 
@@ -307,6 +357,13 @@ class SegmentScene(Scene):
                     self.play(self._enter_anim(beat, mob), run_time=in_t)
                     self.add(mob)
                     elapsed += in_t
+            elif same and btype in D_TYPES:
+                d = self._diag_of[id(mob)]
+                anims = d.restyle(beat)
+                if anims:
+                    rt = min(0.8, max(0.35, dur * 0.2))
+                    self.play(*anims, run_time=rt)
+                    elapsed += rt
             elif not same:
                 self.play(self._enter_anim(beat, mob), run_time=in_t)
                 self.add(mob)  # regroup parts so FadeOut(prev) covers all
@@ -325,6 +382,9 @@ class SegmentScene(Scene):
         FadeIn for everything.
         """
         btype = beat["type"]
+
+        if btype in D_TYPES:
+            return self._diag_of[id(mob)].enter()
 
         if btype == "title":
             # eyebrow, headline, rule and sub arrive in sequence; the rule
@@ -480,6 +540,27 @@ class SegmentScene(Scene):
         group = VGroup(*parts).arrange(DOWN, buff=0.36)
         group.move_to([0, 0.3, 0])
         return group
+
+    def _diagram(self, beat, key, builder):
+        """Build (or reuse, for consecutive beats on the same diagram)."""
+        prev = self._diag.get("_last")
+        if key is not None and prev is not None and prev[0] == key:
+            return prev[1].mob
+        d = builder(beat, ROOT)
+        self._diag_of[id(d.mob)] = d
+        self._diag["_last"] = (key, d)
+        return d.mob
+
+    def _r_circuit(self, beat, seg):
+        key = ("circuit", beat["circuit"], beat.get("heading"), beat.get("caption"))
+        return self._diagram(beat, key, D.build_circuit)
+
+    def _r_flow(self, beat, seg):
+        key = ("flow", beat.get("flow") or id(beat), beat.get("heading"))
+        return self._diagram(beat, key if beat.get("flow") else None, D.build_flow)
+
+    def _r_chart(self, beat, seg):
+        return self._diagram(beat, None, D.build_chart)
 
     def _r_clip(self, beat, seg):
         """Frame + label for a demo clip; the footage itself is composited
@@ -888,14 +969,33 @@ class SegmentScene(Scene):
         cols = beat.get("cols", 3)
         items = beat["items"]
         rows = -(-len(items) // cols)
-        cw, ch, gx, gy = 4.1, 1.35, 0.4, 0.4
+        rich = any(isinstance(i, dict) for i in items)
+        cw = beat.get("card_w", 12.6 / cols - 0.4)
+        ch = beat.get("card_h", 1.9 if rich else 1.35)
+        gx, gy = 0.4, 0.4
         grid = VGroup()
         for i, item in enumerate(items):
             r, c = divmod(i, cols)
-            b = _card(cw, ch, fill=T.CARD, stroke=T.BORDER)
-            t = _text(item, 26, T.TEXT_DIM, max_width=cw - 0.4)
-            if t.width > cw - 0.4:
-                t.scale((cw - 0.4) / t.width)
+            if isinstance(item, dict):
+                col = D.SIG.get(item.get("color", ""), T.ACCENT)
+                b = _card(cw, ch, fill=T.CARD, stroke=col)
+                bar = Rectangle(width=0.09, height=ch - 0.3, stroke_width=0).set_fill(col, 1)
+                bar.move_to(b.get_left() + RIGHT * 0.22)
+                ttl = _text(item["title"], 28, col, bold=True, max_width=cw - 0.7,
+                            break_words=False)
+                txt = _text(item.get("text", ""), 21, T.TEXT_DIM, max_width=cw - 0.7,
+                            break_words=False)
+                t = VGroup(ttl, txt).arrange(DOWN, buff=0.14)
+                if t.width > cw - 0.7:
+                    t.scale((cw - 0.7) / t.width)
+                if t.height > ch - 0.3:
+                    t.scale((ch - 0.3) / t.height)
+                b = VGroup(b, bar)
+            else:
+                b = _card(cw, ch, fill=T.CARD, stroke=T.BORDER)
+                t = _text(item, 26, T.TEXT_DIM, max_width=cw - 0.4)
+                if t.width > cw - 0.4:
+                    t.scale((cw - 0.4) / t.width)
             b.shift(RIGHT * ((c - (cols - 1) / 2) * (cw + gx))
                     + DOWN * ((r - (rows - 1) / 2) * (ch + gy)))
             t.move_to(b.get_center())
@@ -912,8 +1012,10 @@ class SegmentScene(Scene):
 
     def _r_code(self, beat, seg):
         src = "\n".join(beat["lines"])
-        t = Text(src, font=T.FONT_MONO, font_size=26, color=T.TEXT_DIM,
+        t = Text(src, font=T.FONT_MONO, font_size=beat.get("size", 26), color=T.TEXT_DIM,
                  line_spacing=1.3, disable_ligatures=True)
+        if t.width > 12.0:
+            t.scale_to_fit_width(12.0)
         pad = 0.45
         card = _card(t.width + pad * 2, t.height + pad * 1.4,
                      fill="#0a1119", stroke=T.BORDER)

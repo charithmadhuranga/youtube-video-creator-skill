@@ -49,6 +49,9 @@ DRAWCMS_SKILL = Path(
 
 # 1920x1080 @ 30 fps, the format chosen for the YouTube upload.
 RENDER_FLAGS = [
+    # Manim keys its cache on a scene's starting state; beats that move through
+    # time-driven updaters (pulses, live charts) would be served stale.
+    "--disable_caching",
     "--fps", "30",
     "--resolution", "1920,1080",
     "--media_dir", str(MEDIA),

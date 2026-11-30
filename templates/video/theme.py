@@ -22,6 +22,17 @@ TEXT_DIM = "#c6d4e0"    # THEME text_dim
 TEXT_MUTED = "#93a5b8"  # THEME text_muted
 BORDER = "#2e4057"      # THEME border
 
+# --- signal colours for circuits, charts and flows (diagrams.py) -------
+SIG_I2C = "#4cc9f0"     # I2C bus (SDA/SCL)
+SIG_PWM = "#f4a437"     # PWM / dimmed outputs
+SIG_POWER = "#e5484d"   # supply +V
+SIG_GND = "#6b7280"     # ground / return
+SIG_GPIO = "#3fbf7f"    # digital GPIO / inputs
+SIG_DATA = "#b392f0"    # serial / network data
+
+# --- brand (chapter header, right side) -----------------------------------
+BRAND = "YOUR BRAND"
+
 # --- typography ----------------------------------------------------------
 # DejaVu ships with the Linux font stack used for rendering; a missing font
 # makes Manim fall back silently, which is why these are pinned.

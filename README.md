@@ -46,6 +46,7 @@ narration/*.md + *.mp3  ──►  verify (ASR)  ──►  beats spec (paragrap
 | `references/drawcms-diagrams.md` | Diagram spec authoring + video integration rules |
 | `references/screen-demo.md` | Screen-demo mode: recorder API, spec, caption rules, failure table |
 | `references/shorts.md` | Shorts mode: safe zones, short.json, kinetic text rules, failure table |
+| `references/diagrams.md` | Circuit, chart and flow beats |
 | `references/demo-clips.md` | Cut to specific demo moments inside narrated tutorials (`<!-- demo: … -->` cues) |
 | `references/verification.md` | Probes, frame grids, bounds checks, failure table |
 | `templates/video/` | The complete working pipeline (`beats`, `timing`, `segments`, `scenes`, `theme`, `build`) |
@@ -110,6 +111,15 @@ npm i -D playwright && npx playwright install chromium   # or DEMO_NODE_MODULES=
 ```
 
 Details: `references/screen-demo.md`.
+
+## Animated circuits, charts and flows
+
+Tutorial beats for engineering content: `circuit` (schematics from
+`circuits/*.json`, nets coloured by signal, travelling pulses, glowing LED
+strips), `chart` (CIE-style curves, live PWM, partition bars, packet layouts,
+timelines, bounded queues, tick plots) and `flow` (architecture and
+workflows with a moving token). Preview with `video/preview.py`; details in
+`references/diagrams.md`.
 
 ## Demo clips inside tutorials
 
